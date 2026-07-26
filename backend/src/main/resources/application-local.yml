@@ -1,0 +1,71 @@
+spring:
+  datasource:
+    url: jdbc:h2:file:../data/my_blog_local;MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  flyway:
+    enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: update
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
+blog:
+  admin:
+    username: admin
+    password: admin123
+    display-name: Sonicge
+  site:
+    default-site-name: /home/etge
+    default-display-name: Sonicge
+    site-url: http://localhost:5173
+    default-share-image:
+  github:
+    token: ${BLOG_GITHUB_TOKEN:}
+    cache-minutes: 30
+    timeout-seconds: 6
+    max-repositories: 20
+  uploads:
+    root-dir: ../data/uploads
+    public-path: /uploads
+    max-image-size: 5MB
+  presence:
+    offline-threshold-minutes: 3
+    viewer-window-minutes: 5
+    max-activities: 8
+    report-token: ${BLOG_PRESENCE_REPORT_TOKEN:local-presence-token}
+  analytics:
+    read-dedupe-window-minutes: 30
+    duplicate-retention-days: 7
+    cleanup-cron: 0 15 3 * * *
+  comments:
+    rate-limit-minutes: 10
+    max-submissions-per-window: 5
+    moderation:
+      enabled: false
+      provider: openai-compatible
+      endpoint: https://api.openai.com/v1/chat/completions
+      api-key:
+      model: gpt-4o-mini
+      timeout-seconds: 8
+  chat:
+    rate-limit-minutes: 1
+    max-messages-per-window: 8
+    max-sse-connections-per-conversation: 3
+    max-sse-connections-per-ip: 6
+    max-public-sse-connections: 100
+    max-admin-sse-connections: 5
+  logging:
+    access-enabled: true
+    skip-health: true
+    trust-forwarded-headers: false
+    request-id-header: X-Request-Id
+    max-user-agent-length: 160

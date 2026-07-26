@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: my-blog-backend
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3307/my_blog?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${SPRING_DATASOURCE_USERNAME:blog_user}
+    password: ${SPRING_DATASOURCE_PASSWORD:blog_password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+  jackson:
+    time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: ${BLOG_UPLOAD_MAX_IMAGE_SIZE:5MB}
+      max-request-size: ${BLOG_UPLOAD_MAX_IMAGE_SIZE:5MB}
+
+server:
+  port: 8080
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${BLOG_SESSION_COOKIE_SECURE:false}
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] requestId=%X{requestId:-none} %logger{36} - %msg%n"
+
+blog:
+  admin:
+    username: ${BLOG_ADMIN_USERNAME:admin}
+    password: ${BLOG_ADMIN_PASSWORD:admin123}
+    display-name: ${BLOG_ADMIN_DISPLAY_NAME:Sonicge}
+  site:
+    default-site-name: ${BLOG_SITE_NAME:/home/etge}
+    default-display-name: ${BLOG_AUTHOR_DISPLAY_NAME:Sonicge}
+    site-url: ${BLOG_SITE_URL:http://localhost:5173}
+    default-share-image: ${BLOG_SITE_DEFAULT_SHARE_IMAGE:}
+  github:
+    token: ${BLOG_GITHUB_TOKEN:}
+    cache-minutes: ${BLOG_GITHUB_CACHE_MINUTES:30}
+    timeout-seconds: ${BLOG_GITHUB_TIMEOUT_SECONDS:6}
+    max-repositories: ${BLOG_GITHUB_MAX_REPOSITORIES:20}
+  uploads:
+    root-dir: ${BLOG_UPLOAD_ROOT_DIR:../data/uploads}
+    public-path: ${BLOG_UPLOAD_PUBLIC_PATH:/uploads}
+    max-image-size: ${BLOG_UPLOAD_MAX_IMAGE_SIZE:5MB}
+  presence:
+    offline-threshold-minutes: ${BLOG_PRESENCE_OFFLINE_THRESHOLD_MINUTES:3}
+    viewer-window-minutes: ${BLOG_PRESENCE_VIEWER_WINDOW_MINUTES:5}
+    max-activities: ${BLOG_PRESENCE_MAX_ACTIVITIES:8}
+    report-token: ${BLOG_PRESENCE_REPORT_TOKEN:}
+  analytics:
+    read-dedupe-window-minutes: ${BLOG_ANALYTICS_READ_DEDUPE_WINDOW_MINUTES:30}
+    duplicate-retention-days: ${BLOG_ANALYTICS_DUPLICATE_RETENTION_DAYS:7}
+    cleanup-cron: ${BLOG_ANALYTICS_CLEANUP_CRON:0 15 3 * * *}
+  comments:
+    rate-limit-minutes: ${BLOG_COMMENT_RATE_LIMIT_MINUTES:10}
+    max-submissions-per-window: ${BLOG_COMMENT_MAX_SUBMISSIONS_PER_WINDOW:5}
+    moderation:
+      enabled: ${BLOG_COMMENT_MODERATION_ENABLED:false}
+      provider: ${BLOG_COMMENT_MODERATION_PROVIDER:openai-compatible}
+      endpoint: ${BLOG_COMMENT_MODERATION_ENDPOINT:https://api.openai.com/v1/chat/completions}
+      api-key: ${BLOG_COMMENT_MODERATION_API_KEY:}
+      model: ${BLOG_COMMENT_MODERATION_MODEL:gpt-4o-mini}
+      timeout-seconds: ${BLOG_COMMENT_MODERATION_TIMEOUT_SECONDS:8}
+  chat:
+    rate-limit-minutes: ${BLOG_CHAT_RATE_LIMIT_MINUTES:1}
+    max-messages-per-window: ${BLOG_CHAT_MAX_MESSAGES_PER_WINDOW:8}
+    max-sse-connections-per-conversation: ${BLOG_CHAT_MAX_SSE_CONNECTIONS_PER_CONVERSATION:3}
+    max-sse-connections-per-ip: ${BLOG_CHAT_MAX_SSE_CONNECTIONS_PER_IP:6}
+    max-public-sse-connections: ${BLOG_CHAT_MAX_PUBLIC_SSE_CONNECTIONS:100}
+    max-admin-sse-connections: ${BLOG_CHAT_MAX_ADMIN_SSE_CONNECTIONS:5}
+  logging:
+    access-enabled: ${BLOG_ACCESS_LOG_ENABLED:true}
+    skip-health: ${BLOG_ACCESS_LOG_SKIP_HEALTH:true}
+    trust-forwarded-headers: ${BLOG_TRUST_FORWARDED_HEADERS:false}
+    request-id-header: ${BLOG_REQUEST_ID_HEADER:X-Request-Id}
+    max-user-agent-length: ${BLOG_LOG_MAX_USER_AGENT_LENGTH:160}
