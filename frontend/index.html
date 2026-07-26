@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Sonicge 的个人博客。梦想是成为一名程序员。" />
+    <meta id="public-theme-color" name="theme-color" content="#f6f7f4" />
+    <link rel="alternate" type="application/rss+xml" title="/home/etge RSS" href="/rss.xml" />
+    <link rel="icon" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect width="64" height="64" rx="14" fill="%23edf5eb"/%3E%3Cpath d="M18 35c0-12 9-21 24-24-1 16-8 29-22 33 1-5 6-15 18-24-14 6-20 15-20 15z" fill="%23477247"/%3E%3C/svg%3E' />
+    <style>
+      html[data-public-theme="light"] {
+        color-scheme: light;
+        background: #f6f7f4;
+      }
+
+      html[data-public-theme="dark"] {
+        color-scheme: dark;
+        background: #10140f;
+      }
+
+      body {
+        background: inherit;
+      }
+    </style>
+    <script>
+      (() => {
+        const isAdmin = /^\/admin(?:\/|$)/.test(window.location.pathname)
+        let mode = 'light'
+
+        if (!isAdmin) {
+          try {
+            const saved = JSON.parse(window.localStorage.getItem('timothy-blog-public-theme') || '{}')
+            mode = saved.mode === 'light' || saved.mode === 'dark'
+              ? saved.mode
+              : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          } catch {
+            mode = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+          }
+        }
+
+        document.documentElement.dataset.publicTheme = mode
+        document.querySelector('#public-theme-color')?.setAttribute(
+          'content',
+          mode === 'dark' ? '#10140f' : '#f6f7f4',
+        )
+      })()
+    </script>
+    <title>/home/etge</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

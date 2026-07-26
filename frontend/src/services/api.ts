@@ -1,0 +1,844 @@
+import { clientLogger } from './logger'
+
+export type PostStatus = 'DRAFT' | 'PUBLISHED'
+export type CommentStatus = 'PENDING' | 'APPROVED' | 'HIDDEN' | 'REJECTED'
+export type ChatConversationStatus = 'OPEN' | 'CLOSED'
+export type ChatMessageSender = 'VISITOR' | 'AUTHOR'
+export type ChatDeliveryMode = 'LIVE' | 'LEAVE_MESSAGE' | 'AUTHOR_REPLY'
+
+export interface UserResponse {
+  id: number
+  username: string
+  displayName: string
+}
+
+export interface CategoryResponse {
+  id: number
+  name: string
+  slug: string
+  icon?: string | null
+  description?: string | null
+  postCount: number
+}
+
+export interface TagResponse {
+  id: number
+  name: string
+  slug: string
+  postCount: number
+}
+
+export interface PostSummaryResponse {
+  id: number
+  title: string
+  slug: string
+  summary?: string | null
+  coverUrl?: string | null
+  status: PostStatus
+  publishedAt?: string | null
+  createdAt?: string | null
+  updatedAt?: string | null
+  category?: CategoryResponse | null
+  tags: TagResponse[]
+}
+
+export interface PostDetailResponse extends PostSummaryResponse {
+  contentMarkdown: string
+  commentsEnabled: boolean
+  seriesContext?: SeriesContextResponse | null
+}
+
+export type SeriesStatus = 'DRAFT' | 'PUBLISHED'
+export type SeriesProgressStatus = 'ONGOING' | 'COMPLETED'
+
+export interface SeriesChapterLinkResponse {
+  number: number
+  title: string
+  slug: string
+}
+
+export interface SeriesContextResponse {
+  id: number
+  title: string
+  slug: string
+  status: SeriesStatus
+  progressStatus: SeriesProgressStatus
+  currentChapterNumber: number
+  chapterCount: number
+  previousChapter?: SeriesChapterLinkResponse | null
+  nextChapter?: SeriesChapterLinkResponse | null
+}
+
+export interface SeriesSummaryResponse {
+  id: number
+  title: string
+  slug: string
+  description?: string | null
+  coverUrl?: string | null
+  progressStatus: SeriesProgressStatus
+  chapterCount: number
+  chapterSlugs: string[]
+  updatedAt?: string | null
+}
+
+export interface SeriesChapterResponse {
+  number: number
+  post: PostSummaryResponse
+}
+
+export interface SeriesDetailResponse extends SeriesSummaryResponse {
+  chapters: SeriesChapterResponse[]
+}
+
+export interface AdminSeriesSummaryResponse {
+  id: number
+  title: string
+  slug: string
+  description?: string | null
+  coverUrl?: string | null
+  status: SeriesStatus
+  progressStatus: SeriesProgressStatus
+  totalChapterCount: number
+  publishedChapterCount: number
+  createdAt?: string | null
+  updatedAt?: string | null
+}
+
+export interface AdminSeriesDetailResponse extends AdminSeriesSummaryResponse {
+  chapters: SeriesChapterResponse[]
+}
+
+export interface SeriesRequest {
+  title: string
+  slug: string
+  description?: string
+  coverUrl?: string
+  status: SeriesStatus
+  progressStatus: SeriesProgressStatus
+}
+
+export interface UploadedFileResponse {
+  id: number
+  url: string
+  originalFilename: string
+  contentType: string
+  size: number
+}
+
+export interface ArchiveYearResponse {
+  year: number
+  posts: PostSummaryResponse[]
+}
+
+export interface PostRequest {
+  title: string
+  slug: string
+  summary?: string
+  contentMarkdown: string
+  coverUrl?: string
+  status: PostStatus
+  commentsEnabled: boolean
+  categoryId?: number | null
+  tagIds: number[]
+}
+
+export interface CategoryRequest {
+  name: string
+  slug: string
+  icon?: string
+  description?: string
+}
+
+export interface TagRequest {
+  name: string
+  slug: string
+}
+
+export interface SiteProfileResponse {
+  id: number
+  siteName: string
+  displayName: string
+  avatarUrl?: string | null
+  bootCoverImageUrl?: string | null
+  slogan?: string | null
+  bio?: string | null
+  email?: string | null
+  location?: string | null
+  blogSince?: string | null
+  githubUrl?: string | null
+  twitterUrl?: string | null
+  rssUrl?: string | null
+}
+
+export interface GitHubProfileResponse {
+  login: string
+  htmlUrl: string
+  avatarUrl: string
+  bio?: string | null
+  publicRepositoryCount: number
+  followerCount: number
+}
+
+export interface GitHubRepositoryResponse {
+  id: number
+  name: string
+  fullName: string
+  htmlUrl: string
+  description?: string | null
+  homepage?: string | null
+  language?: string | null
+  stars: number
+  forks: number
+  topics: string[]
+  pushedAt?: string | null
+}
+
+export interface GitHubProjectCollectionResponse {
+  profile: GitHubProfileResponse
+  repositories: GitHubRepositoryResponse[]
+}
+
+export interface PresenceActivityResponse {
+  type: string
+  label: string
+  detail?: string | null
+  music: boolean
+}
+
+export interface PresenceStatusResponse {
+  online: boolean
+  lastSeenAt?: string | null
+  activities: PresenceActivityResponse[]
+  viewerCount: number
+}
+
+export interface ChatMessageResponse {
+  id: number
+  sender: ChatMessageSender
+  deliveryMode: ChatDeliveryMode
+  content: string
+  readAt?: string | null
+  createdAt?: string | null
+}
+
+export interface PublicChatConversationResponse {
+  code: string
+  status: ChatConversationStatus
+  relatedPostId?: number | null
+  relatedPostTitle?: string | null
+  relatedPostSlug?: string | null
+  messages: ChatMessageResponse[]
+  unreadAuthorMessages: number
+  createdAt?: string | null
+  lastMessageAt?: string | null
+}
+
+export interface AdminChatConversationSummaryResponse {
+  id: number
+  code: string
+  visitorLabel: string
+  status: ChatConversationStatus
+  relatedPostId?: number | null
+  relatedPostTitle?: string | null
+  relatedPostSlug?: string | null
+  lastMessagePreview: string
+  lastMessageSender?: ChatMessageSender | null
+  lastDeliveryMode?: ChatDeliveryMode | null
+  unreadVisitorMessages: number
+  createdAt?: string | null
+  lastMessageAt?: string | null
+}
+
+export interface AdminChatConversationResponse {
+  id: number
+  code: string
+  visitorLabel: string
+  status: ChatConversationStatus
+  relatedPostId?: number | null
+  relatedPostTitle?: string | null
+  relatedPostSlug?: string | null
+  messages: ChatMessageResponse[]
+  unreadVisitorMessages: number
+  createdAt?: string | null
+  lastMessageAt?: string | null
+}
+
+export interface ChatEventResponse {
+  conversationId?: number | null
+  conversationCode?: string | null
+  occurredAt: string
+}
+
+export interface ChatConversationCreateRequest {
+  content: string
+  relatedPostSlug?: string
+}
+
+export interface ChatMessageRequest {
+  content: string
+}
+
+export interface PublicCommentResponse {
+  id: number
+  parentId?: number | null
+  authorName: string
+  content: string
+  ipDisplay: string
+  createdAt?: string | null
+  replies: PublicCommentResponse[]
+}
+
+export interface CommentRequest {
+  parentId?: number | null
+  authorName: string
+  authorEmail: string
+  content: string
+}
+
+export interface CommentSubmissionResponse {
+  status: CommentStatus
+  message: string
+  comment?: PublicCommentResponse | null
+}
+
+export interface AdminCommentResponse {
+  id: number
+  postId: number
+  postTitle: string
+  postSlug: string
+  parentId?: number | null
+  authorName: string
+  authorEmail: string
+  ipAddress: string
+  ipDisplay: string
+  userAgent?: string | null
+  content: string
+  status: CommentStatus
+  moderationVerdict?: string | null
+  moderationRiskLevel?: string | null
+  moderationReason?: string | null
+  moderationProvider?: string | null
+  moderatedAt?: string | null
+  createdAt?: string | null
+  manualOverride: boolean
+}
+
+export interface ReadTrendPointResponse {
+  date: string
+  reads: number
+}
+
+export interface HotPostResponse {
+  id: number
+  title: string
+  slug: string
+  status: PostStatus
+  publishedAt?: string | null
+  readCount: number
+}
+
+export interface ActivityLogResponse {
+  id: number
+  actionType: string
+  targetType: string
+  targetId?: number | null
+  title: string
+  summary?: string | null
+  createdAt?: string | null
+}
+
+export interface DashboardMetricsResponse {
+  totalPosts: number
+  publishedPosts: number
+  draftPosts: number
+  totalReads: number
+  todayReads: number
+  totalComments: number
+  readTrend: ReadTrendPointResponse[]
+  hotPosts: HotPostResponse[]
+  activities: ActivityLogResponse[]
+}
+
+export interface SiteProfileRequest {
+  siteName: string
+  displayName: string
+  avatarUrl?: string
+  bootCoverImageUrl?: string
+  slogan?: string
+  bio?: string
+  email?: string
+  location?: string
+  blogSince?: string
+  githubUrl?: string
+  twitterUrl?: string
+  rssUrl?: string
+}
+
+interface ApiErrorBody {
+  code?: string
+  message?: string
+}
+
+export class ApiError extends Error {
+  status: number
+  code?: string
+  requestId?: string
+
+  constructor(status: number, message: string, code?: string, requestId?: string) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.requestId = requestId
+  }
+}
+
+const REQUEST_ID_HEADER = 'X-Request-Id'
+const DEFAULT_REQUEST_TIMEOUT_MS = 15_000
+const UPLOAD_REQUEST_TIMEOUT_MS = 120_000
+const CSRF_COOKIE = 'XSRF-TOKEN'
+const CSRF_HEADER = 'X-XSRF-TOKEN'
+
+interface RequestOptions {
+  timeoutMs?: number
+}
+
+function readCsrfToken() {
+  if (typeof document === 'undefined') {
+    return ''
+  }
+  const entry = document.cookie
+    .split('; ')
+    .find((item) => item.startsWith(`${CSRF_COOKIE}=`))
+  return entry ? decodeURIComponent(entry.slice(CSRF_COOKIE.length + 1)) : ''
+}
+
+function withCsrfHeader(headers: Headers, init: RequestInit) {
+  if (requestMethod(init) === 'GET' || headers.has(CSRF_HEADER)) {
+    return headers
+  }
+  const token = readCsrfToken()
+  if (token) {
+    headers.set(CSRF_HEADER, token)
+  }
+  return headers
+}
+
+export const AUTH_SESSION_EXPIRED_EVENT = 'blog:auth-session-expired'
+
+function apiLogPath(path: string) {
+  const pathname = path.split('?')[0] || '/'
+  return pathname
+    .replace(/(\/api\/chat\/conversations\/)[^/]+/g, '$1{code}')
+    .replace(/(\/api\/admin\/chats\/)[^/]+/g, '$1{id}')
+}
+
+function requestMethod(init: RequestInit) {
+  return (init.method || 'GET').toUpperCase()
+}
+
+async function fetchWithDiagnostics(path: string, init: RequestInit, options: RequestOptions = {}) {
+  const controller = new AbortController()
+  const externalSignal = init.signal
+  let timedOut = false
+  const abortFromExternal = () => controller.abort(externalSignal?.reason)
+  const timeoutId = globalThis.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, options.timeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS)
+
+  if (externalSignal?.aborted) {
+    abortFromExternal()
+  } else {
+    externalSignal?.addEventListener('abort', abortFromExternal, { once: true })
+  }
+
+  try {
+    return await fetch(path, { ...init, signal: controller.signal })
+  } catch (error) {
+    if (externalSignal?.aborted) {
+      throw error
+    }
+    if (timedOut) {
+      throw new ApiError(0, '请求超时，请稍后重试。', 'REQUEST_TIMEOUT')
+    }
+    clientLogger.error(
+      'api.network_failure',
+      { method: requestMethod(init), path: apiLogPath(path) },
+      error,
+    )
+    throw error
+  } finally {
+    globalThis.clearTimeout(timeoutId)
+    externalSignal?.removeEventListener('abort', abortFromExternal)
+  }
+}
+
+function notifySessionExpired(path: string, response: Response) {
+  if (
+    response.status === 401
+    && path !== '/api/auth/login'
+    && typeof window !== 'undefined'
+  ) {
+    window.dispatchEvent(new CustomEvent(AUTH_SESSION_EXPIRED_EVENT))
+  }
+}
+
+function logFailedResponse(path: string, init: RequestInit, response: Response) {
+  const requestId = response.headers.get(REQUEST_ID_HEADER) || undefined
+  const context = {
+    method: requestMethod(init),
+    path: apiLogPath(path),
+    status: response.status,
+    requestId,
+  }
+
+  if (response.status >= 500) {
+    clientLogger.error('api.server_failure', context)
+  } else if (response.status === 429) {
+    clientLogger.warn('api.rate_limited', context)
+  }
+
+  return requestId
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+  const requestInit: RequestInit = {
+    ...init,
+    credentials: 'include',
+    headers: withCsrfHeader(headers, init),
+  }
+  const response = await fetchWithDiagnostics(path, requestInit)
+
+  if (!response.ok) {
+    notifySessionExpired(path, response)
+    const requestId = logFailedResponse(path, requestInit, response)
+    let body: ApiErrorBody = {}
+    try {
+      body = await response.json()
+    } catch {
+      body = {}
+    }
+    throw new ApiError(response.status, body.message || '请求失败', body.code, requestId)
+  }
+
+  if (response.status === 204) {
+    return undefined as T
+  }
+
+  const text = await response.text()
+  return text ? (JSON.parse(text) as T) : (undefined as T)
+}
+
+const sharedPublicRequests = new Map<string, Promise<unknown>>()
+
+function sharedPublicRequest<T>(path: string): Promise<T> {
+  const existing = sharedPublicRequests.get(path)
+  if (existing) {
+    return existing as Promise<T>
+  }
+
+  const pending = request<T>(path).finally(() => {
+    if (sharedPublicRequests.get(path) === pending) {
+      sharedPublicRequests.delete(path)
+    }
+  })
+  sharedPublicRequests.set(path, pending)
+  return pending
+}
+
+async function requestForm<T>(path: string, formData: FormData, init: RequestInit = {}): Promise<T> {
+  const method = init.method || 'POST'
+  const requestInit: RequestInit = {
+    ...init,
+    credentials: 'include',
+    method,
+    headers: withCsrfHeader(new Headers(init.headers), { ...init, method }),
+    body: formData,
+  }
+  const response = await fetchWithDiagnostics(path, requestInit, {
+    timeoutMs: UPLOAD_REQUEST_TIMEOUT_MS,
+  })
+
+  if (!response.ok) {
+    notifySessionExpired(path, response)
+    const requestId = logFailedResponse(path, requestInit, response)
+    let body: ApiErrorBody = {}
+    try {
+      body = await response.json()
+    } catch {
+      body = {}
+    }
+    throw new ApiError(response.status, body.message || '请求失败', body.code, requestId)
+  }
+
+  const text = await response.text()
+  return text ? (JSON.parse(text) as T) : (undefined as T)
+}
+
+const jsonBody = (body: unknown) => JSON.stringify(body)
+
+function openEventStream(
+  path: string,
+  onUpdate: (event: ChatEventResponse) => void,
+  onError?: () => void,
+) {
+  const source = new EventSource(path, { withCredentials: true })
+  const handleUpdate = (event: MessageEvent<string>) => {
+    try {
+      onUpdate(JSON.parse(event.data) as ChatEventResponse)
+    } catch (error) {
+      clientLogger.error('sse.invalid_payload', { path: apiLogPath(path) }, error)
+      onError?.()
+    }
+  }
+  source.addEventListener('chat-update', handleUpdate as EventListener)
+  source.onerror = () => onError?.()
+  return () => source.close()
+}
+
+export const api = {
+  login(username: string, password: string) {
+    return request<UserResponse>('/api/auth/login', {
+      method: 'POST',
+      body: jsonBody({ username, password }),
+    })
+  },
+  logout() {
+    return request<void>('/api/auth/logout', { method: 'POST' })
+  },
+  me(signal?: AbortSignal) {
+    return request<UserResponse>('/api/auth/me', { signal })
+  },
+  publicPosts() {
+    return sharedPublicRequest<PostSummaryResponse[]>('/api/posts')
+  },
+  publicPost(slug: string) {
+    return request<PostDetailResponse>(`/api/posts/${slug}`)
+  },
+  publicSeriesList() {
+    return sharedPublicRequest<SeriesSummaryResponse[]>('/api/series')
+  },
+  publicSeries(slug: string, signal?: AbortSignal) {
+    return request<SeriesDetailResponse>(`/api/series/${encodeURIComponent(slug)}`, { signal })
+  },
+  archive() {
+    return request<ArchiveYearResponse[]>('/api/archive')
+  },
+  publicCategories() {
+    return sharedPublicRequest<CategoryResponse[]>('/api/categories')
+  },
+  publicCategoryPosts(slug: string) {
+    return request<PostSummaryResponse[]>(`/api/categories/${slug}/posts`)
+  },
+  publicTags() {
+    return sharedPublicRequest<TagResponse[]>('/api/tags')
+  },
+  publicTagPosts(slug: string) {
+    return request<PostSummaryResponse[]>(`/api/tags/${slug}/posts`)
+  },
+  publicSearch(query: string) {
+    return request<PostSummaryResponse[]>(`/api/search?q=${encodeURIComponent(query)}`)
+  },
+  publicSiteProfile() {
+    return sharedPublicRequest<SiteProfileResponse>('/api/site-profile')
+  },
+  publicGitHubProjects() {
+    return sharedPublicRequest<GitHubProjectCollectionResponse>('/api/github-projects')
+  },
+  publicPresence() {
+    return sharedPublicRequest<PresenceStatusResponse>('/api/presence')
+  },
+  publicComments(slug: string, signal?: AbortSignal) {
+    return request<PublicCommentResponse[]>(`/api/posts/${encodeURIComponent(slug)}/comments`, { signal })
+  },
+  submitComment(slug: string, body: CommentRequest, signal?: AbortSignal) {
+    return request<CommentSubmissionResponse>(`/api/posts/${encodeURIComponent(slug)}/comments`, {
+      method: 'POST',
+      body: jsonBody(body),
+      signal,
+    })
+  },
+  presenceViewerHeartbeat(visitorId: string) {
+    return request<PresenceStatusResponse>('/api/presence/viewers', {
+      method: 'POST',
+      body: jsonBody({ visitorId }),
+    })
+  },
+  createChatConversation(body: ChatConversationCreateRequest) {
+    return request<PublicChatConversationResponse>('/api/chat/conversations', {
+      method: 'POST',
+      body: jsonBody(body),
+    })
+  },
+  publicChatConversation(code: string) {
+    return request<PublicChatConversationResponse>(`/api/chat/conversations/${encodeURIComponent(code)}`)
+  },
+  sendPublicChatMessage(code: string, body: ChatMessageRequest) {
+    return request<PublicChatConversationResponse>(`/api/chat/conversations/${encodeURIComponent(code)}/messages`, {
+      method: 'POST',
+      body: jsonBody(body),
+    })
+  },
+  markPublicChatRead(code: string) {
+    return request<PublicChatConversationResponse>(`/api/chat/conversations/${encodeURIComponent(code)}/read`, {
+      method: 'POST',
+    })
+  },
+  openPublicChatEvents(code: string, onUpdate: (event: ChatEventResponse) => void, onError?: () => void) {
+    return openEventStream(
+      `/api/chat/conversations/${encodeURIComponent(code)}/events`,
+      onUpdate,
+      onError,
+    )
+  },
+  posts() {
+    return request<PostSummaryResponse[]>('/api/admin/posts')
+  },
+  seriesList() {
+    return request<AdminSeriesSummaryResponse[]>('/api/admin/series')
+  },
+  series(id: number) {
+    return request<AdminSeriesDetailResponse>(`/api/admin/series/${id}`)
+  },
+  availableSeriesPosts() {
+    return request<PostSummaryResponse[]>('/api/admin/series/available-posts')
+  },
+  createSeries(body: SeriesRequest) {
+    return request<AdminSeriesDetailResponse>('/api/admin/series', {
+      method: 'POST',
+      body: jsonBody(body),
+    })
+  },
+  updateSeries(id: number, body: SeriesRequest) {
+    return request<AdminSeriesDetailResponse>(`/api/admin/series/${id}`, {
+      method: 'PUT',
+      body: jsonBody(body),
+    })
+  },
+  publishSeries(id: number) {
+    return request<AdminSeriesDetailResponse>(`/api/admin/series/${id}/publish`, { method: 'POST' })
+  },
+  unpublishSeries(id: number) {
+    return request<AdminSeriesDetailResponse>(`/api/admin/series/${id}/unpublish`, { method: 'POST' })
+  },
+  deleteSeries(id: number) {
+    return request<void>(`/api/admin/series/${id}`, { method: 'DELETE' })
+  },
+  addSeriesChapter(id: number, postId: number) {
+    return request<AdminSeriesDetailResponse>(`/api/admin/series/${id}/chapters`, {
+      method: 'POST',
+      body: jsonBody({ postId }),
+    })
+  },
+  removeSeriesChapter(id: number, postId: number) {
+    return request<AdminSeriesDetailResponse>(`/api/admin/series/${id}/chapters/${postId}`, {
+      method: 'DELETE',
+    })
+  },
+  reorderSeriesChapters(id: number, postIds: number[]) {
+    return request<AdminSeriesDetailResponse>(`/api/admin/series/${id}/chapters/order`, {
+      method: 'PUT',
+      body: jsonBody({ postIds }),
+    })
+  },
+  post(id: number) {
+    return request<PostDetailResponse>(`/api/admin/posts/${id}`)
+  },
+  createPost(body: PostRequest) {
+    return request<PostDetailResponse>('/api/admin/posts', {
+      method: 'POST',
+      body: jsonBody(body),
+    })
+  },
+  updatePost(id: number, body: PostRequest) {
+    return request<PostDetailResponse>(`/api/admin/posts/${id}`, {
+      method: 'PUT',
+      body: jsonBody(body),
+    })
+  },
+  publishPost(id: number) {
+    return request<PostDetailResponse>(`/api/admin/posts/${id}/publish`, { method: 'POST' })
+  },
+  unpublishPost(id: number) {
+    return request<PostDetailResponse>(`/api/admin/posts/${id}/unpublish`, { method: 'POST' })
+  },
+  deletePost(id: number) {
+    return request<void>(`/api/admin/posts/${id}`, { method: 'DELETE' })
+  },
+  comments(status?: CommentStatus | '') {
+    const query = status ? `?status=${encodeURIComponent(status)}` : ''
+    return request<AdminCommentResponse[]>(`/api/admin/comments${query}`)
+  },
+  approveComment(id: number) {
+    return request<AdminCommentResponse>(`/api/admin/comments/${id}/approve`, { method: 'POST' })
+  },
+  hideComment(id: number) {
+    return request<AdminCommentResponse>(`/api/admin/comments/${id}/hide`, { method: 'POST' })
+  },
+  rejectComment(id: number) {
+    return request<AdminCommentResponse>(`/api/admin/comments/${id}/reject`, { method: 'POST' })
+  },
+  deleteComment(id: number) {
+    return request<void>(`/api/admin/comments/${id}`, { method: 'DELETE' })
+  },
+  chatConversations() {
+    return request<AdminChatConversationSummaryResponse[]>('/api/admin/chats')
+  },
+  chatConversation(id: number) {
+    return request<AdminChatConversationResponse>(`/api/admin/chats/${id}`)
+  },
+  replyChatConversation(id: number, body: ChatMessageRequest) {
+    return request<AdminChatConversationResponse>(`/api/admin/chats/${id}/messages`, {
+      method: 'POST',
+      body: jsonBody(body),
+    })
+  },
+  markAdminChatRead(id: number) {
+    return request<AdminChatConversationResponse>(`/api/admin/chats/${id}/read`, { method: 'POST' })
+  },
+  closeChatConversation(id: number) {
+    return request<AdminChatConversationResponse>(`/api/admin/chats/${id}/close`, { method: 'POST' })
+  },
+  openAdminChatEvents(onUpdate: (event: ChatEventResponse) => void, onError?: () => void) {
+    return openEventStream('/api/admin/chats/events', onUpdate, onError)
+  },
+  dashboard() {
+    return request<DashboardMetricsResponse>('/api/admin/dashboard')
+  },
+  uploadImage(file: File) {
+    const formData = new FormData()
+    formData.append('file', file)
+    return requestForm<UploadedFileResponse>('/api/admin/uploads/images', formData)
+  },
+  categories() {
+    return request<CategoryResponse[]>('/api/admin/categories')
+  },
+  createCategory(body: CategoryRequest) {
+    return request<CategoryResponse>('/api/admin/categories', {
+      method: 'POST',
+      body: jsonBody(body),
+    })
+  },
+  tags() {
+    return request<TagResponse[]>('/api/admin/tags')
+  },
+  createTag(body: TagRequest) {
+    return request<TagResponse>('/api/admin/tags', {
+      method: 'POST',
+      body: jsonBody(body),
+    })
+  },
+  siteProfile() {
+    return request<SiteProfileResponse>('/api/admin/site-profile')
+  },
+  updateSiteProfile(body: SiteProfileRequest) {
+    return request<SiteProfileResponse>('/api/admin/site-profile', {
+      method: 'PUT',
+      body: jsonBody(body),
+    })
+  },
+}
