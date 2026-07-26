@@ -1,0 +1,46 @@
+# Logs
+*.log
+logs/
+
+# Local environment
+.env
+.env.*
+!.env.example
+
+# Java / Spring Boot
+target/
+build/
+*.class
+*.jar
+*.war
+*.ear
+
+# Node / Vue
+node_modules/
+dist/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Local browser automation profiles
+.tmp-*/
+
+# Local runtime data
+data/
+backups/
+
+# OS/editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.ace-tool/
+
+# AI workflow tooling (local only)
+.agents/
+.codex/
+.trellis/
+AGENTS.md
+
+# Dev-process screenshots
+artifacts/
