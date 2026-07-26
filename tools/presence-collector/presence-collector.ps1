@@ -1,0 +1,310 @@
+param(
+    [string]$Endpoint = "http://localhost:8080/api/presence",
+    [string]$Token = $env:BLOG_PRESENCE_REPORT_TOKEN,
+    [ValidateRange(10, 3600)]
+    [int]$IntervalSeconds = 60,
+    [ValidateRange(60, 86400)]
+    [int]$IdleThresholdSeconds = 300,
+    [switch]$Once,
+    [switch]$DryRun,
+    [switch]$IgnoreActivityState,
+    [string]$RulesPath = (Join-Path $PSScriptRoot "presence-rules.json")
+)
+
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+
+public static class DesktopPresence {
+    private const uint DESKTOP_SWITCHDESKTOP = 0x0100;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct LASTINPUTINFO {
+        public uint cbSize;
+        public uint dwTime;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr hWnd, System.Text.StringBuilder text, int maxLength);
+
+    public static string GetWindowTitle(IntPtr hWnd) {
+        var builder = new System.Text.StringBuilder(512);
+        return GetWindowText(hWnd, builder, builder.Capacity) > 0 ? builder.ToString() : string.Empty;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern bool GetLastInputInfo(ref LASTINPUTINFO lastInputInfo);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr OpenInputDesktop(uint flags, bool inherit, uint desiredAccess);
+
+    [DllImport("user32.dll")]
+    private static extern bool SwitchDesktop(IntPtr desktop);
+
+    [DllImport("user32.dll")]
+    private static extern bool CloseDesktop(IntPtr desktop);
+
+    public static uint GetIdleSeconds() {
+        LASTINPUTINFO info = new LASTINPUTINFO();
+        info.cbSize = (uint)Marshal.SizeOf(info);
+        if (!GetLastInputInfo(ref info)) {
+            return UInt32.MaxValue;
+        }
+
+        uint elapsedMilliseconds = unchecked((uint)Environment.TickCount - info.dwTime);
+        return elapsedMilliseconds / 1000;
+    }
+
+    public static bool IsWorkstationLocked() {
+        IntPtr desktop = OpenInputDesktop(0, false, DESKTOP_SWITCHDESKTOP);
+        if (desktop == IntPtr.Zero) {
+            return true;
+        }
+
+        try {
+            return !SwitchDesktop(desktop);
+        } finally {
+            CloseDesktop(desktop);
+        }
+    }
+}
+"@
+
+function Import-PresenceRules {
+    param([string]$Path)
+
+    if (Test-Path -LiteralPath $Path) {
+        try {
+            return Get-Content -LiteralPath $Path -Raw -Encoding UTF8 | ConvertFrom-Json
+        } catch {
+            Write-Warning "invalid rules file '$Path': $($_.Exception.Message)"
+        }
+    } else {
+        Write-Warning "rules file not found: $Path"
+    }
+    return [pscustomobject]@{
+        rules = @()
+        fallback = [pscustomobject]@{ type = "GENERIC"; source = "fileDescription" }
+        music = [pscustomobject]@{ type = "MUSIC" }
+    }
+}
+
+function Get-ForegroundActivity {
+    $handle = [DesktopPresence]::GetForegroundWindow()
+    if ($handle -eq [IntPtr]::Zero) {
+        return $null
+    }
+
+    $processId = 0
+    [void][DesktopPresence]::GetWindowThreadProcessId($handle, [ref]$processId)
+    if ($processId -le 0) {
+        return $null
+    }
+
+    $process = Get-Process -Id $processId -ErrorAction SilentlyContinue
+    if ($null -eq $process) {
+        return $null
+    }
+
+    $processPath = try { $process.Path } catch { $null }
+    $candidates = @{
+        processName = $process.ProcessName
+        windowTitle = [DesktopPresence]::GetWindowTitle($handle)
+        processPath = $processPath
+    }
+
+    foreach ($rule in @($script:PresenceRules.rules)) {
+        $value = $candidates[[string]$rule.by]
+        if ($value -and $value -match [string]$rule.match) {
+            return @{ type = [string]$rule.type }
+        }
+    }
+
+    $fallback = $script:PresenceRules.fallback
+    if ($fallback -and [string]$fallback.source -eq "fileDescription") {
+        $description = try { ([string]$process.MainModule.FileVersionInfo.FileDescription).Trim() } catch { $null }
+        if ($description) {
+            return @{ type = [string]$fallback.type; detail = $description }
+        }
+    }
+    return $null
+}
+
+function Get-AuthorActivityState {
+    if ([DesktopPresence]::IsWorkstationLocked()) {
+        return "locked"
+    }
+
+    $idleSeconds = [DesktopPresence]::GetIdleSeconds()
+    if ($idleSeconds -ge $IdleThresholdSeconds) {
+        return "idle"
+    }
+
+    return "active"
+}
+
+function Wait-WinRtOperation {
+    param(
+        [Parameter(Mandatory = $true)]
+        $Operation,
+        [Parameter(Mandatory = $true)]
+        [Type]$ResultType,
+        [int]$TimeoutMilliseconds = 3000
+    )
+
+    $method = [System.WindowsRuntimeSystemExtensions].GetMethods() |
+        Where-Object {
+            $_.Name -eq "AsTask" -and
+            $_.GetParameters().Count -eq 1 -and
+            $_.GetParameters()[0].ParameterType.Name -like "IAsyncOperation*"
+        } |
+        Select-Object -First 1
+
+    if ($null -eq $method) {
+        return $null
+    }
+
+    $task = $method.MakeGenericMethod($ResultType).Invoke($null, @($Operation))
+    if (-not $task.Wait($TimeoutMilliseconds)) {
+        return $null
+    }
+    return $task.Result
+}
+
+function Get-MusicActivity {
+    try {
+        Add-Type -AssemblyName System.Runtime.WindowsRuntime -ErrorAction Stop
+        $managerType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionManager, Windows.Media.Control, ContentType = WindowsRuntime]
+        $manager = Wait-WinRtOperation -Operation $managerType::RequestAsync() -ResultType $managerType
+        if ($null -eq $manager) {
+            return $null
+        }
+
+        $session = $manager.GetCurrentSession()
+        if ($null -eq $session) {
+            return $null
+        }
+
+        $playback = $session.GetPlaybackInfo()
+        if ($playback.PlaybackStatus.ToString() -ne "Playing") {
+            return $null
+        }
+
+        $musicConfig = $script:PresenceRules.music
+        $musicType = "MUSIC"
+        if ($musicConfig -and $musicConfig.type) {
+            $musicType = [string]$musicConfig.type
+        }
+        $source = [string]$session.SourceAppUserModelId
+        if ($musicConfig -and $musicConfig.sourceMatch -and $source -notmatch [string]$musicConfig.sourceMatch) {
+            return $null
+        }
+        if ($musicConfig -and $musicConfig.sourceExclude -and $source -match [string]$musicConfig.sourceExclude) {
+            return $null
+        }
+
+        $propertiesType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
+        $properties = Wait-WinRtOperation -Operation $session.TryGetMediaPropertiesAsync() -ResultType $propertiesType
+        if ($null -eq $properties) {
+            return @{ type = $musicType }
+        }
+
+        $title = ([string]$properties.Title).Trim()
+        $artist = ([string]$properties.Artist).Trim()
+        if ($title -and $artist) {
+            return @{ type = $musicType; detail = "$title - $artist" }
+        }
+        if ($title) {
+            return @{ type = $musicType; detail = $title }
+        }
+        return @{ type = $musicType }
+    } catch {
+        return $null
+    }
+}
+
+function Get-PresenceActivities {
+    $activities = @()
+    $foreground = Get-ForegroundActivity
+    if ($null -ne $foreground) {
+        $activities += $foreground
+    }
+
+    $music = Get-MusicActivity
+    if ($null -ne $music) {
+        $activities += $music
+    }
+
+    return $activities
+}
+
+if ([string]::IsNullOrWhiteSpace($Token)) {
+    $Token = "local-presence-token"
+}
+
+$script:PresenceRules = Import-PresenceRules -Path $RulesPath
+
+$stateDirectory = Join-Path $env:LOCALAPPDATA "SonicgeBlog"
+$stopFile = Join-Path $stateDirectory "presence-collector.stop"
+New-Item -ItemType Directory -Path $stateDirectory -Force | Out-Null
+
+$createdNew = $false
+$mutex = [System.Threading.Mutex]::new($true, "Local\SonicgeBlogPresenceCollector", [ref]$createdNew)
+if (-not $createdNew) {
+    $mutex.Dispose()
+    Write-Host "presence collector is already running"
+    return
+}
+
+if (Test-Path -LiteralPath $stopFile) {
+    Remove-Item -LiteralPath $stopFile -Force
+}
+
+try {
+    do {
+        if (Test-Path -LiteralPath $stopFile) {
+            Write-Host "presence collector stopped"
+            break
+        }
+
+        $activityState = Get-AuthorActivityState
+        $shouldReport = $IgnoreActivityState -or $activityState -eq "active"
+        $payload = @{
+            activities = @(Get-PresenceActivities)
+        }
+
+        if ($DryRun) {
+            @{
+                activityState = $activityState
+                wouldReport = $shouldReport
+                payload = $payload
+            } | ConvertTo-Json -Depth 5
+        } elseif ($shouldReport) {
+            try {
+                $body = $payload | ConvertTo-Json -Depth 4
+                $headers = @{ "X-Presence-Token" = $Token }
+                Invoke-RestMethod -Method Post -Uri $Endpoint -Headers $headers -ContentType "application/json; charset=utf-8" -Body $body | Out-Null
+                Write-Host "$(Get-Date -Format 'HH:mm:ss') presence reported"
+            } catch {
+                Write-Warning "presence report failed: $($_.Exception.Message)"
+            }
+        } else {
+            Write-Host "$(Get-Date -Format 'HH:mm:ss') presence paused ($activityState)"
+        }
+
+        if ($Once) {
+            break
+        }
+
+        Start-Sleep -Seconds $IntervalSeconds
+    } while ($true)
+} finally {
+    $mutex.ReleaseMutex()
+    $mutex.Dispose()
+}

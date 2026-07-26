@@ -1,0 +1,20 @@
+{
+  "rules": [
+    { "by": "processName", "match": "idea64|idea", "type": "IDEA" },
+    { "by": "processName", "match": "webstorm64|webstorm", "type": "WEBSTORM" },
+    { "by": "processName", "match": "pycharm64|pycharm", "type": "PYCHARM" },
+    { "by": "processName", "match": "^code$", "type": "VSCODE" },
+    { "by": "processName", "match": "cursor", "type": "CURSOR" },
+    { "by": "processName", "match": "^codex$", "type": "CODEX" },
+    { "by": "processName", "match": "^chatgpt$", "type": "CHATGPT" },
+    { "by": "processName", "match": "chrome", "type": "CHROME" },
+    { "by": "processName", "match": "msedge", "type": "EDGE" },
+    { "by": "processName", "match": "windowsterminal", "type": "WINDOWS_TERMINAL" },
+    { "by": "processName", "match": "powershell|pwsh", "type": "POWERSHELL" },
+    { "by": "processName", "match": "cmd", "type": "CMD" },
+    { "by": "processName", "match": "wechat|weixin", "type": "WECHAT" },
+    { "by": "processName", "match": "feishu|lark", "type": "FEISHU" }
+  ],
+  "fallback": { "type": "GENERIC", "source": "fileDescription" },
+  "music": { "type": "MUSIC", "sourceExclude": "chrome|msedge|firefox" }
+}
