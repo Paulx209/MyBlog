@@ -160,6 +160,14 @@ export interface PresenceActivityResponse {
   label: string
   detail?: string | null
   music: boolean
+  durationMinutes?: number
+  artwork?: string | null
+}
+
+export type ActivityCategory = 'code' | 'browse' | 'chat' | 'other'
+export interface ActivityDay {
+  date: string
+  spans: { start: number, end: number, category: ActivityCategory }[]
 }
 
 export interface PresenceStatusResponse {
@@ -606,6 +614,23 @@ export const api = {
   publicSiteProfile() {
     return sharedPublicRequest<SiteProfileResponse>('/api/site-profile')
   },
+  async beijingWeather(signal: AbortSignal) {
+    // Fixed city coordinates only. Never use the visitor's location or send site credentials.
+    const response = await fetchWithDiagnostics(
+      'https://api.open-meteo.com/v1/forecast?latitude=39.90&longitude=116.40&current=temperature_2m,weather_code,is_day',
+      { signal, credentials: 'omit', referrerPolicy: 'no-referrer' },
+      { timeoutMs: 5000 },
+    )
+    if (!response.ok) return null
+    const data: unknown = await response.json()
+    if (!data || typeof data !== 'object' || !('current' in data)) return null
+    const current = data.current
+    if (!current || typeof current !== 'object'
+      || !('temperature_2m' in current) || typeof current.temperature_2m !== 'number' || !Number.isFinite(current.temperature_2m)
+      || !('weather_code' in current) || typeof current.weather_code !== 'number' || !Number.isInteger(current.weather_code)
+      || !('is_day' in current) || (current.is_day !== 0 && current.is_day !== 1)) return null
+    return { degrees: Math.round(current.temperature_2m), code: current.weather_code, day: current.is_day === 1 }
+  },
   publicPresence() {
     return sharedPublicRequest<PresenceStatusResponse>('/api/presence')
   },
@@ -618,6 +643,12 @@ export const api = {
       body: jsonBody(body),
       signal,
     })
+  },
+  wave(visitorId: string) {
+    return request<void>('/api/presence/wave', { method: 'POST', body: jsonBody({ visitorId }) })
+  },
+  activityDay(daysAgo: number) {
+    return sharedPublicRequest<ActivityDay>('/api/presence/day?daysAgo=' + daysAgo)
   },
   presenceViewerHeartbeat(visitorId: string) {
     return request<PresenceStatusResponse>('/api/presence/viewers', {
