@@ -1,0 +1,9 @@
+[Unit]
+Description=Back up Etge blog database
+After=mysql.service
+Requires=mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/my-blog-backup
+UMask=0077

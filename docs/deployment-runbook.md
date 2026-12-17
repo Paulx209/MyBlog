@@ -2,12 +2,69 @@
 
 本手册适用于单机 `Nginx + Spring Boot + MySQL 8` 同域部署。Nginx 是唯一公网入口，Spring Boot 和 MySQL 只监听本机回环地址。
 
+## 域名准备期间的 IP 预览
+
+使用 [`my-blog-ip-preview.conf`](../deploy/nginx/my-blog-ip-preview.conf) 提供临时 HTTP 页面访问。它关闭公网 `/admin`、`/api/admin`、`/api/auth` 和聊天入口；后端仍启用 `prod` 和 Secure Cookie。域名与 HTTPS 配置完成后切换到正式 Nginx 配置，再开放后台。
+
+部署文件：[`my-blog.service`](../deploy/systemd/my-blog.service)、[MySQL 内存配置](../deploy/mysql/my-blog.cnf)、[首次文章导入脚本](../deploy/import-initial-content.py)。配置目录必须允许服务用户遍历：MySQL 的 `/etc/mysql` 及其配置子目录使用 755，普通 `.cnf` 使用 644；博客密钥目录 `/etc/my-blog` 使用 700、环境文件使用 600，由 systemd 读取。
+
+发布布局：
+
+```text
+/opt/my-blog/releases/<release>/app.jar
+/opt/my-blog/current -> releases/<release>
+/var/www/my-blog/releases/<release>/
+/var/www/my-blog/current -> releases/<release>
+/etc/my-blog/my-blog.env
+/var/lib/my-blog/
+/srv/backups/my-blog/
+```
+
+在本地完成前后端检查及构建后上传带哈希清单的发布包。首次导入必须先备份新建生产库，再在服务器回环地址调用管理员 API；导入脚本拒绝含未知文章的目标库，逐张上传并校验 BOS 图片，所需文章及站点资料核对成功后仅删除已知 V13 示例文章。日常备份使用 [`my-blog-backup.sh`](../deploy/my-blog-backup.sh) 及配套 systemd timer。
+
+## 全新生产库的迁移基线
+
+历史 V13 在一条 UPDATE 中多次读取同一临时表，会触发 MySQL 8 的 `Can't reopen table`。V1–V14 保持原始校验值；`prod` 同时加载 `db/migration` 与 `db/baseline`，全新库自动执行 `B14__initial_schema.sql` 快照，再执行未来的新迁移。快照中使用普通中间表，并在完成后删除，最终结构及示例文章与 V14 状态一致。
+
+已有 Flyway 历史的数据库会忽略 B14，继续按 V 迁移升级。因此该快照只解决首次建库；已有 MySQL 库若尚未经过 V13，仍需在克隆库制定专项升级方案，不能自动 repair 或将版本号直接改为 14。初次发布没有已上线旧版本可供回退，应以验证后的首个发布包和备份建立回滚基线。
+
 ## 上线前准备
 
 1. 复制 `.env.example` 为服务器上的受限环境文件，填入独立随机密码。不得将真实 `.env` 提交到 Git。`MYSQL_PASSWORD` 与 `SPRING_DATASOURCE_PASSWORD` 必须一致，但不得与 root 密码或管理员密码复用。
 2. 将前端产物发布到新的带版本目录，例如 `/var/www/my-blog/releases/20260813-120000`，暂不切换 `current` 软链接。
 3. 保留当前 JAR、前端产物和 `/etc/nginx/conf.d/my-blog.conf` 的完整副本，记录版本号与 SHA-256。
 4. 将 [Nginx 配置](../deploy/nginx/my-blog.conf) 中的 `blog.example.com`、证书路径和静态目录替换为实际值。后端必须配置 `SERVER_ADDRESS=127.0.0.1`、`BLOG_TRUST_FORWARDED_HEADERS=true` 和 `BLOG_SESSION_COOKIE_SECURE=true`。
+
+## 百度 BOS：公共读、STS 鉴权上传
+
+本地默认使用磁盘存储。BCC 生产环境使用实例角色提供的 STS 临时凭证，不配置长期 AK/SK，不向浏览器下发凭证。前端仍通过管理员上传接口提交图片，该接口继续要求 session、管理员权限和 CSRF token。
+
+1. 百度智能云控制台 → 多用户访问控制 → 策略管理，创建自定义策略，内容参考 [`instance-role-policy.json`](../deploy/bos/instance-role-policy.json)。范围限定北京地域 `etge209/blog-images/*`，允许上传；不关联 `BosFullAccess`。
+2. 角色管理 → 创建角色，载体选择“云产品”，载体实体选择“云服务器 BCC”，关联上一步策略。建议名称 `my-blog-bos-uploader`。
+3. BCC 实例列表 → 目标实例 → 更多 → 实例设置 → 设置 IAM 角色，核对现有角色；若尚未绑定，绑定上一步角色。每台实例只能绑定一个角色，有既有业务角色时应先检查其用途。
+4. BOS → `etge209` → 权限配置，为所有用户增加 **GetObject** 权限，范围为 `etge209/blog-images/*`。参考 [`public-read-policy.json`](../deploy/bos/public-read-policy.json)，将规则合并到现有 ACL，保留桶所有者及其他必要规则。不要授予匿名用户写入、删除或列举权限。应用不会主动更改 ACL。
+5. 在后端服务的环境文件中配置以下变量，随后重启服务：
+
+```dotenv
+BLOG_UPLOAD_PROVIDER=bos
+BLOG_BOS_ENDPOINT=https://bj.bcebos.com
+BLOG_BOS_BUCKET=etge209
+BLOG_BOS_PUBLIC_BASE_URL=https://etge209.bj.bcebos.com
+BLOG_BOS_KEY_PREFIX=blog-images
+BLOG_FEISHU_ENABLED=false
+```
+
+SDK 使用地域 Endpoint 上传；数据库保存 `https://etge209.bj.bcebos.com/blog-images/<yyyy>/<MM>/<UUID>.<ext>` 这样的永久对象地址，不保存会过期的签名 URL。切换存储不会自动迁移已有 `/uploads/` 图片，也不会改写已有文章；发布前需要将目标文章配图重新上传并替换引用。
+
+后端仅从固定的 `http://169.254.169.254/latest/meta-data/sts-credential` 读取凭证，禁止代理和重定向，连接与读取超时均为 2 秒，响应上限 16KB。凭证按最多 4 分钟缓存，并在过期前 30 秒刷新；刷新失败时返回 503，不继续使用过期凭证，不退回磁盘存储。BOS 请求使用完整、不可变的 AK/SK/token 快照，连接超时 3 秒，读取超时 15 秒。
+
+`/api/health` 在 BOS 模式下只检查有效临时凭证，**不证明桶授权、网络写入或匿名读取成功**。上线验收必须通过后台上传一张真实图片，检查返回对象地址匿名访问为图片、文件哈希一致，并验证匿名上传被拒绝。BOS 直接响应不会经过应用的本地资源拦截器，应单独检查云端响应头。上传校验（大小、扩展名、Content-Type、魔数）与本地模式共用。
+
+2026-12-10 初次检查时，STS 元数据接口返回空响应。用户随后绑定角色并开放公共读；20:44 的云端 HTTP 实测已通过 STS 上传、匿名读取及字节校验，匿名上传返回 403。博客 Java 上传接口的部署后完整流程仍需验收。不要将完整元数据响应或凭证复制到聊天、日志或仓库。
+
+未完成下载地址及资源边界校验的飞书服务端导入接口默认关闭（`BLOG_FEISHU_ENABLED=false`）。现有文章、本地 Markdown 导入和已完成的 CLI 导入不受影响；完成下载安全约束前，生产环境保持关闭。
+
+官方参考：[BCC 设置 IAM 角色](https://cloud.baidu.com/doc/BCC/s/jm4bbrdmn)、[BOS STS 访问控制](https://cloud.baidu.com/doc/BOS/s/Tjwvysda9/)、[BOS IAM 策略](https://cloud.baidu.com/doc/BOS/s/5k1rlj1lk)。
 
 ## 备份与迁移
 
@@ -59,4 +116,4 @@ SPRING_FLYWAY_IGNORE_MIGRATION_PATTERNS='*:future' java -jar my-blog-previous.ja
 3. 原子切回上一版前端目录和 Nginx 配置，执行 `nginx -t` 后 reload。
 4. 确认无需继续使用新版聚合统计后再解除维护状态；若必须保留回退窗口内的业务写入，应先制定并验证专门的数据对账方案。
 
-本次迁移只允许新增字段、数据回填与索引，常规回滚不还原数据库。只有数据库本身已损坏且已明确接受丢失上线后新写入数据时，才由 DBA 人工恢复上线前备份；不提供自动降级或删库脚本。
+V12/V14 会删除旧标签表，并非仅追加字段和索引。发布前必须在隔离 MySQL 8 克隆库验证迁移及指定旧版本的兼容性；依赖这些表的旧版本不能只替换 JAR 回滚。若需恢复数据库，保持维护状态，核对备份并明确处理上线后的新增数据，再人工执行恢复；不提供自动降级或删库脚本。
