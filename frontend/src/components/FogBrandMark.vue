@@ -44,6 +44,21 @@ let shardSettleMs = 0
 
 const assembled = ref(!isBoot || initialAssembled())
 const bootShards = ref<BootShard[]>(createBootShards())
+const bootWords = computed(() => {
+  const words: BootShard[][] = []
+  let word: BootShard[] = []
+  for (const shard of bootShards.value) {
+    word.push(shard)
+    if (/\s/.test(shard.character)) {
+      words.push(word)
+      word = []
+    }
+  }
+  if (word.length) {
+    words.push(word)
+  }
+  return words
+})
 
 const cursorStyle = computed<CSSProperties>(() => ({
   left: `${cursorX.value}px`,
@@ -403,12 +418,14 @@ onBeforeUnmount(() => {
     :aria-label="label"
   >
     <span class="fog-brand-characters" aria-hidden="true">
-      <span
-        v-for="(shard, index) in bootShards"
-        :key="index"
-        class="fog-brand-character"
-        :style="shard.style"
-      >{{ shard.character }}</span>
+      <span v-for="(word, wordIndex) in bootWords" :key="wordIndex" class="fog-brand-word">
+        <span
+          v-for="(shard, index) in word"
+          :key="index"
+          class="fog-brand-character"
+          :style="shard.style"
+        >{{ shard.character }}</span>
+      </span>
     </span>
   </h1>
   <h1

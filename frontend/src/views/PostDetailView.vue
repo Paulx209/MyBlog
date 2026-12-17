@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it'
-import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Clock, FolderOpen, ListTree, X } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import PostComments from '@/components/PostComments.vue'
-import ReadingModeSwitch from '@/components/ReadingModeSwitch.vue'
+import { articleScrollBehavior, useArticleToc, useReadingProgress } from '@/composables/useArticleToc'
 import { DEFAULT_SITE_PROFILE } from '@/config/site'
 import {
   api,
@@ -13,7 +13,7 @@ import {
   type PostDetailResponse,
   type SiteProfileResponse,
 } from '@/services/api'
-import { formatFullDate, postDate, readingMinutes } from '@/services/format'
+import { articleCoverUrl, formatFullDate, postDate, readingMinutes } from '@/services/format'
 import { absoluteUrl, setPageMeta } from '@/services/seo'
 
 interface TocItem {
@@ -35,14 +35,23 @@ const profile = ref<SiteProfileResponse | null>(null)
 const loading = ref(true)
 const missing = ref(false)
 const loadError = ref('')
-const tocOpen = ref(false)
-const activeHeadingId = ref('')
 const lightboxImage = ref<LightboxImage | null>(null)
+const zoomed = ref(false)
 const lightboxCloseRef = ref<HTMLButtonElement | null>(null)
+const zoomRef = ref<HTMLElement | null>(null)
 const lightboxReturnFocus = ref<HTMLElement | null>(null)
 const postContentRef = ref<HTMLElement | null>(null)
-let headingObserver: IntersectionObserver | null = null
 let loadRequestId = 0
+
+const {
+  tocOpen,
+  tocControlRef,
+  tocTriggerRef,
+  toggleToc,
+  closeTocFromOutside,
+  closeTocFromEscape,
+  resetToc,
+} = useArticleToc()
 
 const md = new MarkdownIt({
   html: false,
@@ -69,6 +78,7 @@ const cleanMarkdown = computed(() =>
 const renderedContent = computed(() => renderMarkdown(cleanMarkdown.value))
 const html = computed(() => renderedContent.value.html)
 const tocItems = computed(() => renderedContent.value.toc)
+const { activeHeadingId, readingProgress, tocPanelRef } = useReadingProgress(postContentRef, tocOpen)
 const minutes = computed(() => readingMinutes(cleanMarkdown.value))
 
 function normalizeText(value: string) {
@@ -150,43 +160,18 @@ function setArticleMeta(item: PostDetailResponse) {
     description: articleDescription(item),
     type: 'article',
     url: absoluteUrl(`/posts/${item.slug}`),
-    image: item.coverUrl || null,
+    image: articleCoverUrl(item),
   })
 }
 
-function setupHeadingObserver() {
-  headingObserver?.disconnect()
-  activeHeadingId.value = tocItems.value[0]?.id || ''
-
-  if (!postContentRef.value || tocItems.value.length === 0) {
-    return
-  }
-
-  const headings = tocItems.value
-    .map((item) => postContentRef.value?.querySelector<HTMLElement>(`#${item.id}`))
-    .filter((element): element is HTMLElement => Boolean(element))
-
-  headingObserver = new IntersectionObserver(
-    (entries) => {
-      const visible = entries
-        .filter((entry) => entry.isIntersecting)
-        .sort((left, right) => left.boundingClientRect.top - right.boundingClientRect.top)
-
-      if (visible[0]) {
-        activeHeadingId.value = visible[0].target.id
-      }
-    },
-    {
-      rootMargin: '-18% 0px -68% 0px',
-      threshold: [0, 1],
-    },
-  )
-
-  headings.forEach((heading) => headingObserver?.observe(heading))
+function preferredScrollBehavior(): ScrollBehavior {
+  return articleScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 }
 
-function preferredScrollBehavior(): ScrollBehavior {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+function returnToTop() {
+  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  document.getElementById('post-title')?.focus({ preventScroll: true })
+  window.scrollTo({ top: 0, behavior: preferredScrollBehavior() })
 }
 
 // 分享链接里的中文锚点是百分号编码的，且残缺序列会让 decodeURIComponent 抛错
@@ -223,7 +208,12 @@ function handleTocLinkClick(event: MouseEvent, id: string) {
     return
   }
   event.preventDefault()
+  tocOpen.value = false
   scrollToHeading(id)
+}
+
+function handleDocumentPointerDown(event: PointerEvent) {
+  closeTocFromOutside(event.target)
 }
 
 function openLightboxFromEvent(event: MouseEvent | KeyboardEvent) {
@@ -237,6 +227,7 @@ function openLightboxFromEvent(event: MouseEvent | KeyboardEvent) {
   event.preventDefault()
 
   lightboxReturnFocus.value = target
+  zoomed.value = false
   lightboxImage.value = {
     src: target.currentSrc || target.src,
     alt: target.alt || '正文图片',
@@ -255,12 +246,25 @@ function closeLightbox() {
 
 function keepLightboxFocus(event: KeyboardEvent) {
   event.preventDefault()
-  lightboxCloseRef.value?.focus()
+  const next = event.target === lightboxCloseRef.value ? zoomRef.value : lightboxCloseRef.value
+  next?.focus()
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape') {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+    resetToc()
+    if (lightboxImage.value) event.preventDefault()
+    return
+  }
+  if (event.key !== 'Escape') {
+    return
+  }
+  if (lightboxImage.value) {
     closeLightbox()
+    return
+  }
+  if (closeTocFromEscape()) {
+    event.preventDefault()
   }
 }
 
@@ -270,9 +274,8 @@ async function load() {
   loading.value = true
   missing.value = false
   loadError.value = ''
-  tocOpen.value = false
+  resetToc()
   lightboxImage.value = null
-  headingObserver?.disconnect()
   try {
     const [postData, profileData] = await Promise.all([
       api.publicPost(slug),
@@ -284,11 +287,11 @@ async function load() {
     post.value = postData
     profile.value = profileData
     setArticleMeta(postData)
+    loading.value = false
     await nextTick()
     if (requestId !== loadRequestId) {
       return
     }
-    setupHeadingObserver()
     const hashHeadingId = decodeHashId(route.hash)
     if (hashHeadingId) {
       scrollToHeading(hashHeadingId, false)
@@ -312,24 +315,18 @@ async function load() {
 }
 
 onMounted(() => {
-  window.addEventListener('keydown', handleKeydown)
+  window.addEventListener('keydown', handleKeydown, true)
+  document.addEventListener('pointerdown', handleDocumentPointerDown)
   void load()
 })
 
 onBeforeUnmount(() => {
   loadRequestId += 1
-  headingObserver?.disconnect()
-  window.removeEventListener('keydown', handleKeydown)
+  window.removeEventListener('keydown', handleKeydown, true)
+  document.removeEventListener('pointerdown', handleDocumentPointerDown)
 })
 
 watch(() => route.params.slug, load)
-watch(
-  () => tocItems.value.map((item) => item.id).join('|'),
-  () => {
-    void nextTick(setupHeadingObserver)
-  },
-  { flush: 'post' },
-)
 </script>
 
 <template>
@@ -344,11 +341,46 @@ watch(
     <span>它可能尚未发布，或者地址已经发生变化。</span>
     <RouterLink class="public-state-action" to="/">返回首页</RouterLink>
   </div>
-  <article
-    v-else
-    class="post-detail"
-    aria-labelledby="post-title"
-  >
+  <div v-else class="post-detail-shell">
+    <aside
+      v-if="tocItems.length"
+      ref="tocControlRef"
+      class="article-toc-dock"
+      :class="{ open: tocOpen }"
+      aria-label="文章目录控件"
+    >
+      <strong class="article-toc-title">文章目录</strong>
+      <button
+        ref="tocTriggerRef"
+        type="button"
+        class="article-toc-trigger"
+        :aria-expanded="tocOpen"
+        aria-controls="article-toc-panel"
+        aria-label="文章目录"
+        title="文章目录"
+        @click="toggleToc"
+      >
+        文章目录 <ChevronDown :size="17" aria-hidden="true" />
+      </button>
+      <nav ref="tocPanelRef" id="article-toc-panel" class="article-toc-links" aria-label="文章目录">
+        <a
+          v-for="item in tocItems"
+          :key="item.id"
+          :href="`#${item.id}`"
+          :class="['toc-link', `level-${item.level}`, { active: activeHeadingId === item.id }]"
+          :aria-current="activeHeadingId === item.id ? 'location' : undefined"
+          @click="handleTocLinkClick($event, item.id)"
+        >
+          {{ item.text }}
+        </a>
+      </nav>
+      <div class="reading-progress">
+        <progress aria-label="阅读进度" max="100" :value="readingProgress"></progress>
+        <span>{{ readingProgress }}%</span>
+      </div>
+    </aside>
+
+    <article class="post-detail" aria-labelledby="post-title">
     <header class="post-detail-head">
       <RouterLink
         v-if="post.seriesContext"
@@ -359,60 +391,25 @@ watch(
         <span>{{ post.seriesContext.title }}</span>
         <small>第 {{ post.seriesContext.currentChapterNumber }} / {{ post.seriesContext.chapterCount }} 章</small>
       </RouterLink>
-      <h1 id="post-title">{{ post.title }}</h1>
-      <blockquote v-if="post.summary" class="post-summary-quote">{{ post.summary }}</blockquote>
+      <h1 id="post-title" tabindex="-1">{{ post.title }}</h1>
       <div class="post-meta" aria-label="文章信息">
-        <span><CalendarDays :size="15" /> {{ formatFullDate(postDate(post)) }}</span>
-        <span><FolderOpen :size="15" /> {{ post.category?.name || '未分类' }}</span>
-        <span><Clock :size="15" /> 约 {{ minutes }} 分钟</span>
+        <span>{{ formatFullDate(postDate(post)) }}</span>
+        <span>{{ post.category?.name || '未分类' }}</span>
+        <span>约 {{ minutes }} 分钟</span>
       </div>
+      <p v-if="post.summary" class="article-lead">{{ post.summary }}</p>
     </header>
 
-    <div class="post-detail-layout">
-      <section class="post-content-column" aria-label="文章正文">
-        <div
-          ref="postContentRef"
-          class="markdown-body post-content"
-          @click="openLightboxFromEvent"
-          @keydown="openLightboxFromEvent"
-        >
-          <div v-html="html"></div>
-        </div>
-      </section>
-
-      <aside class="article-side-rail" aria-label="文章辅助信息">
-        <section class="reading-mode-rail" aria-label="rain mode">
-          <ReadingModeSwitch />
-        </section>
-
-        <section v-if="tocItems.length" class="article-toc-card" :class="{ open: tocOpen }" aria-labelledby="article-toc-heading">
-          <button
-            id="article-toc-heading"
-            type="button"
-            class="article-toc-toggle"
-            :aria-expanded="tocOpen"
-            aria-controls="article-toc-panel"
-            @click="tocOpen = !tocOpen"
-          >
-            <ListTree :size="17" aria-hidden="true" />
-            <span>文章目录</span>
-          </button>
-          <nav v-show="tocOpen" id="article-toc-panel" class="article-toc-panel" aria-label="文章目录">
-            <a
-              v-for="item in tocItems"
-              :key="item.id"
-              :href="`#${item.id}`"
-              :class="['toc-link', `level-${item.level}`, { active: activeHeadingId === item.id }]"
-              :aria-current="activeHeadingId === item.id ? 'location' : undefined"
-              @click="handleTocLinkClick($event, item.id)"
-            >
-              {{ item.text }}
-            </a>
-          </nav>
-        </section>
-
-      </aside>
-    </div>
+    <section class="post-content-column" aria-label="文章正文">
+      <div
+        ref="postContentRef"
+        class="markdown-body post-content"
+        @click="openLightboxFromEvent"
+        @keydown="openLightboxFromEvent"
+      >
+        <div v-html="html"></div>
+      </div>
+    </section>
 
     <nav v-if="post.seriesContext" class="series-post-navigation" aria-label="专栏章节导航">
       <RouterLink
@@ -469,7 +466,12 @@ watch(
 
     <PostComments v-if="post.commentsEnabled" :slug="post.slug" />
 
-    <Teleport to="body">
+    <nav class="article-end" aria-label="阅读导航">
+      <RouterLink to="/">← 返回首页</RouterLink>
+      <button type="button" @click="returnToTop">回到顶部 ↑</button>
+    </nav>
+
+      <Teleport to="body">
       <div
         v-if="lightboxImage"
         class="markdown-lightbox"
@@ -478,21 +480,30 @@ watch(
         aria-label="正文图片预览"
         aria-describedby="markdown-lightbox-caption"
         @click.self="closeLightbox"
-        @keydown.esc="closeLightbox"
         @keydown.tab="keepLightboxFocus"
       >
         <button ref="lightboxCloseRef" type="button" aria-label="关闭图片预览" title="关闭图片预览" @click="closeLightbox">
           <X :size="22" aria-hidden="true" />
         </button>
-        <img
-          :src="lightboxImage.src"
-          :alt="lightboxImage.alt"
-          :width="lightboxImage.width"
-          :height="lightboxImage.height"
-          decoding="async"
-        />
+        <div class="lightbox-viewport" :class="{ 'is-zoomed': zoomed }">
+          <img
+            ref="zoomRef"
+            role="button"
+            tabindex="0"
+            :aria-label="zoomed ? '缩小图片' : '放大图片'"
+            :src="lightboxImage.src"
+            :alt="lightboxImage.alt"
+            :width="lightboxImage.width"
+            :height="lightboxImage.height"
+            decoding="async"
+            @click="zoomed = !zoomed"
+            @keydown.enter.prevent="zoomed = !zoomed"
+            @keydown.space.prevent="zoomed = !zoomed"
+          />
+        </div>
         <span id="markdown-lightbox-caption">{{ lightboxImage.alt }}</span>
       </div>
-    </Teleport>
-  </article>
+      </Teleport>
+    </article>
+  </div>
 </template>

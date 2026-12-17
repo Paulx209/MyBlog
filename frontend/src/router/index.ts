@@ -10,7 +10,6 @@ const PostDetailView = () => import('@/views/PostDetailView.vue')
 const SeriesView = () => import('@/views/SeriesView.vue')
 const SeriesDetailView = () => import('@/views/SeriesDetailView.vue')
 const ExploreView = () => import('@/views/ExploreView.vue')
-const ProjectsView = () => import('@/views/ProjectsView.vue')
 const AboutView = () => import('@/views/AboutView.vue')
 const NotFoundView = () => import('@/views/NotFoundView.vue')
 const AdminLoginView = () => import('@/views/admin/AdminLoginView.vue')
@@ -22,7 +21,6 @@ const AdminTaxonomyView = () => import('@/views/admin/AdminTaxonomyView.vue')
 const AdminCommentsView = () => import('@/views/admin/AdminCommentsView.vue')
 const AdminMessagesView = () => import('@/views/admin/AdminMessagesView.vue')
 const AdminProfileView = () => import('@/views/admin/AdminProfileView.vue')
-
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -57,11 +55,6 @@ const router = createRouter({
           path: 'series/:slug',
           name: 'series-detail',
           component: SeriesDetailView,
-        },
-        {
-          path: 'projects',
-          name: 'projects',
-          component: ProjectsView,
         },
         {
           path: 'explore',

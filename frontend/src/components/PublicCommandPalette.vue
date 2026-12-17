@@ -1,16 +1,12 @@
 <script setup lang="ts">
 import {
-  BookOpen,
   Check,
   Code2,
-  Compass,
   FileText,
-  FolderGit2,
   Home,
   Moon,
   Rss,
   Search,
-  Sprout,
   Sun,
   UserRound,
   X,
@@ -19,6 +15,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch, type Component } from 
 import { useRoute, useRouter } from 'vue-router'
 
 import type { PublicThemeMode } from '@/composables/usePublicTheme'
+import { articleScrollBehavior } from '@/composables/useArticleToc'
 import { api, type PostSummaryResponse } from '@/services/api'
 import { formatDate, postDate } from '@/services/format'
 
@@ -34,7 +31,7 @@ const emit = defineEmits<{
   setTheme: [mode: PublicThemeMode]
 }>()
 
-type CommandGroupId = 'navigate' | 'appearance' | 'external'
+type CommandGroupId = 'passages' | 'navigate' | 'appearance' | 'external'
 
 interface PaletteCommand {
   id: string
@@ -81,6 +78,43 @@ let restoreFocusTarget: HTMLElement | null = null
 
 const trimmedQuery = computed(() => query.value.trim())
 
+const passages = computed(() => {
+  if (!props.open || route.name !== 'post-detail') return []
+  const nodes = document.querySelectorAll<HTMLElement>(
+    '.post-content > div > :is(h1, h2, h3, h4, p, pre, blockquote), .post-content li, .post-content tr',
+  )
+  return Array.from(nodes, (node) => ({ node, text: node.innerText.trim() }))
+})
+
+function passageEntries(): CommandEntry[] {
+  const keyword = trimmedQuery.value.toLowerCase()
+  const entries: CommandEntry[] = []
+  passages.value.forEach(({ node, text }, index) => {
+    if (!text || (!keyword && !node.matches('h2,h3'))) return
+    const match = text.toLowerCase().indexOf(keyword)
+    if (match < 0) return
+    const start = Math.max(0, match - 12)
+    const label = (start ? '…' : '') + text.slice(start, start + 70)
+    entries.push({
+      kind: 'command',
+      key: `passage:${index}`,
+      command: {
+        id: `passage-${index}`, group: 'passages', label, keywords: [], icon: FileText,
+        run() {
+          requestAnimationFrame(() => {
+            if (!node.isConnected) return
+            node.tabIndex = -1
+            node.focus({ preventScroll: true })
+            const behavior = articleScrollBehavior(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+            node.scrollIntoView({ block: 'center', behavior })
+          })
+        },
+      },
+    })
+  })
+  return entries
+}
+
 const commandGroups = computed(() => {
   const groups: Array<{ id: CommandGroupId; label: string }> = [
     { id: 'navigate', label: '页面' },
@@ -89,10 +123,6 @@ const commandGroups = computed(() => {
   ]
   const commands: PaletteCommand[] = [
     routeCommand('home', '首页', ['home', '主页', '卡片'], Home, '/'),
-    routeCommand('timeline', '时间线', ['archive', '归档', '时间线'], Sprout, '/?view=timeline'),
-    routeCommand('series', '专栏', ['series', '系列', '章节'], BookOpen, '/series'),
-    routeCommand('explore', '探索', ['explore', '分类'], Compass, '/explore'),
-    routeCommand('projects', '项目', ['projects', 'github', '开源', '仓库'], FolderGit2, '/projects'),
     routeCommand('about', '关于', ['about', '作者'], UserRound, '/about'),
     {
       id: 'theme-light',
@@ -134,7 +164,7 @@ const commandGroups = computed(() => {
   }
 
   const keyword = normalized(trimmedQuery.value)
-  return groups
+  const visible = groups
     .map<VisibleCommandGroup>((group) => ({
       ...group,
       entries: commands
@@ -142,6 +172,9 @@ const commandGroups = computed(() => {
         .map((command) => ({ kind: 'command', key: `command:${command.id}`, command })),
     }))
     .filter((group) => group.entries.length > 0)
+  const entries = passageEntries()
+  if (entries.length) visible.unshift({ id: 'passages', label: '当前文章', entries })
+  return visible
 })
 
 const articleEntries = computed<PostEntry[]>(() => postResults.value.map((post) => ({
@@ -443,7 +476,7 @@ onBeforeUnmount(clearPendingSearch)
           name="command-query"
           autocomplete="off"
           spellcheck="false"
-          placeholder="搜索文章或页面…"
+          :placeholder="route.name === 'post-detail' ? '搜索本文、其他文章或页面…' : '搜索文章或页面…'"
           aria-label="搜索文章或命令"
           aria-controls="public-command-results"
           :aria-activedescendant="activeEntryId"

@@ -941,7 +941,7 @@ class BlogApiIntegrationTests {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/series")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/explore")))
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/projects")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("https://blog.example.test/projects"))))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("https://blog.example.test/archive"))))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/posts/" + publishedSlug)))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(draftSlug))))

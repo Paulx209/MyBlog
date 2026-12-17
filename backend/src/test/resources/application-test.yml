@@ -21,7 +21,7 @@ blog:
     password: admin123
     display-name: Sonicge
   site:
-    default-site-name: /home/etge
+    default-site-name: sonicge
     default-display-name: Sonicge
   uploads:
     root-dir: target/test-uploads

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Code2, Moon, Palette, Rss, Search, Send, Sun } from '@lucide/vue'
+import { Check, Moon, Palette, Rss, Search, Send, Sun } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
@@ -7,11 +7,9 @@ import FogBrandMark from '@/components/FogBrandMark.vue'
 import PublicBootCover from '@/components/PublicBootCover.vue'
 import GitHubMark from '@/components/GitHubMark.vue'
 import PublicCommandPalette from '@/components/PublicCommandPalette.vue'
-import RainReadingBackdrop from '@/components/RainReadingBackdrop.vue'
 import homeAmbientImageUrl from '@/assets/home-coder-studio.png'
 import { usePublicTheme, type PublicThemeMode } from '@/composables/usePublicTheme'
-import { useReadingMode } from '@/composables/useReadingMode'
-import { DEFAULT_SITE_PROFILE } from '@/config/site'
+import { DEFAULT_SITE_PROFILE, HOME_MOTTO } from '@/config/site'
 import {
   api,
   type CategoryResponse,
@@ -48,18 +46,15 @@ const {
   selectedAccentId,
   customAccentInput,
   publicThemeStyle,
+  toggleThemeMode,
   setThemeMode,
   setAccentPreset,
   setCustomAccent,
   resetArticleCoverAccent,
 } = usePublicTheme()
-const { readingMode } = useReadingMode()
 
 const navItems = [
   { label: '首页', to: '/' },
-  { label: '专栏', to: '/series' },
-  { label: '探索', to: '/explore' },
-  { label: '项目', to: '/projects' },
   { label: '关于', to: '/about' },
 ]
 
@@ -67,7 +62,7 @@ const siteName = computed(() => profile.value?.siteName?.trim() || DEFAULT_SITE_
 const displayName = computed(() => profile.value?.displayName?.trim() || DEFAULT_SITE_PROFILE.displayName)
 const slogan = computed(() => profile.value?.slogan?.trim() || '')
 const avatarUrl = computed(() => profile.value?.avatarUrl?.trim() || DEFAULT_SITE_PROFILE.avatarUrl)
-const homeSceneImageUrl = computed(() => profile.value?.bootCoverImageUrl?.trim() || homeAmbientImageUrl)
+const homeSceneImageUrl = computed(() => homeAmbientImageUrl)
 const bootSceneImageUrl = computed(() => showBootScene.value ? homeSceneImageUrl.value : '')
 const homeAmbientStyle = computed<CSSProperties>(() => ({
   '--public-home-ambient-image': `url(${JSON.stringify(homeSceneImageUrl.value)})`,
@@ -235,7 +230,6 @@ function routeMeta() {
     series: `专栏 - ${currentSiteName}`,
     'series-detail': `专栏 - ${currentSiteName}`,
     explore: `探索 - ${currentSiteName}`,
-    projects: `项目 - ${currentSiteName}`,
     about: `关于 - ${currentSiteName}`,
     'not-found': `页面未找到 - ${currentSiteName}`,
   }
@@ -247,7 +241,6 @@ function routeMeta() {
     series: '按章节阅读完整的专题与系列文章。',
     'series-detail': '浏览专栏目录与章节内容。',
     explore: '按分类探索博客内容。',
-    projects: '查看作者持续维护的 GitHub 项目。',
     about: '关于作者和这个博客。',
     'not-found': '当前访问的页面不存在或已经移动。',
   }
@@ -311,7 +304,7 @@ onBeforeUnmount(() => {
 <template>
   <PublicBootCover
     v-if="bootCoverVisible"
-    :site-name="siteName"
+    :site-name="HOME_MOTTO"
     :theme="themeMode"
     :background-image-url="bootSceneImageUrl"
     :presence="bootPresence"
@@ -344,17 +337,14 @@ onBeforeUnmount(() => {
       'public-shell--home': route.name === 'home',
       'public-shell--explore': route.name === 'explore',
       'public-shell--series': route.name === 'series' || route.name === 'series-detail',
-      'public-shell--projects': route.name === 'projects',
     }"
     :data-theme="themeMode"
-    :data-reading-mode="isArticleRoute ? readingMode : undefined"
     :style="publicThemeStyle"
   >
-    <RainReadingBackdrop v-if="isArticleRoute && readingMode === 'rain-night'" />
     <aside v-if="!isWideRoute" class="public-sidebar">
       <section class="public-profile">
         <img :src="avatarUrl" :alt="displayName" width="86" height="86" loading="lazy" decoding="async" />
-        <FogBrandMark :label="siteName" :theme="themeMode" />
+        <FogBrandMark label="etge" :theme="themeMode" />
         <p v-if="slogan">{{ slogan }}</p>
         <div class="public-socials">
           <a v-if="profile?.githubUrl" :href="profile.githubUrl" target="_blank" rel="noreferrer" aria-label="GitHub"><GitHubMark :size="17" /></a>
@@ -393,10 +383,12 @@ onBeforeUnmount(() => {
     <main id="public-main-content" class="public-main" tabindex="-1">
       <header class="public-topbar">
         <RouterLink v-if="isWideRoute" class="public-topbar-brand" to="/">
-          <span class="brand-mark"><Code2 :size="16" /></span>
+          <span class="brand-mark">
+            <img :src="avatarUrl" :alt="`${displayName}的头像`" width="46" height="46" decoding="async" />
+          </span>
           <span>
-            <strong>{{ siteName }}</strong>
-            <small v-if="slogan">{{ slogan }}</small>
+            <strong>{{ displayName }}</strong>
+            <small v-if="slogan && !isArticleRoute">{{ slogan }}</small>
           </span>
         </RouterLink>
         <nav v-if="isWideRoute" aria-label="顶部导航">
@@ -410,7 +402,18 @@ onBeforeUnmount(() => {
           </RouterLink>
         </nav>
         <div class="public-actions" :class="{ 'public-actions--only': !isWideRoute }">
+          <button
+            v-if="isArticleRoute"
+            type="button"
+            class="article-theme-toggle"
+            :aria-label="themeMode === 'light' ? '切换深色模式' : '切换浅色模式'"
+            @click="toggleThemeMode"
+          >
+            <Sun v-if="themeMode === 'light'" :size="20" />
+            <Moon v-else :size="20" />
+          </button>
           <div
+            v-else
             ref="themeRoot"
             class="public-theme"
             @focusout="handleThemeFocusOut"
@@ -473,7 +476,8 @@ onBeforeUnmount(() => {
             @click.stop="openCommandPalette"
           >
             <Search :size="17" />
-            <span aria-hidden="true">CTRL K</span>
+            <span v-if="isArticleRoute" aria-hidden="true">搜索 <kbd>Ctrl K</kbd></span>
+            <span v-else aria-hidden="true">CTRL K</span>
           </button>
         </div>
       </header>

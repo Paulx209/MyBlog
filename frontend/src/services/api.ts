@@ -155,34 +155,6 @@ export interface SiteProfileResponse {
   rssUrl?: string | null
 }
 
-export interface GitHubProfileResponse {
-  login: string
-  htmlUrl: string
-  avatarUrl: string
-  bio?: string | null
-  publicRepositoryCount: number
-  followerCount: number
-}
-
-export interface GitHubRepositoryResponse {
-  id: number
-  name: string
-  fullName: string
-  htmlUrl: string
-  description?: string | null
-  homepage?: string | null
-  language?: string | null
-  stars: number
-  forks: number
-  topics: string[]
-  pushedAt?: string | null
-}
-
-export interface GitHubProjectCollectionResponse {
-  profile: GitHubProfileResponse
-  repositories: GitHubRepositoryResponse[]
-}
-
 export interface PresenceActivityResponse {
   type: string
   label: string
@@ -633,9 +605,6 @@ export const api = {
   },
   publicSiteProfile() {
     return sharedPublicRequest<SiteProfileResponse>('/api/site-profile')
-  },
-  publicGitHubProjects() {
-    return sharedPublicRequest<GitHubProjectCollectionResponse>('/api/github-projects')
   },
   publicPresence() {
     return sharedPublicRequest<PresenceStatusResponse>('/api/presence')

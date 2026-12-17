@@ -84,7 +84,6 @@ public class SeoFeedService {
         sitemapUrl(xml, "/", "daily");
         sitemapUrl(xml, "/series", "weekly");
         sitemapUrl(xml, "/explore", "weekly");
-        sitemapUrl(xml, "/projects", "weekly");
         sitemapUrl(xml, "/about", "monthly");
         for (Series series : seriesRepository.findByStatusOrderByUpdatedAtDesc(SeriesStatus.PUBLISHED)) {
             sitemapUrl(xml, "/series/" + series.getSlug(), "weekly", series.getUpdatedAt());

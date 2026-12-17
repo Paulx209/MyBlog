@@ -32,9 +32,23 @@ export function postDate(post: PostSummaryResponse) {
   return post.publishedAt || post.createdAt
 }
 
-export function coverFor(post?: Pick<PostSummaryResponse, 'coverUrl'> | null) {
-  const source = post?.coverUrl
-    || 'https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop'
+// v1 图库在上传时已打乱顺序。固定容量和编号，避免刷新或调整文章排序时换图。
+const COVER_LIBRARY_URL = 'https://etge209.bj.bcebos.com/blog-images/blog-covers/v1'
+const COVER_COUNT = 50
+
+type PostCover = Pick<PostSummaryResponse, 'id' | 'coverUrl'>
+
+export function articleCoverUrl(post: PostCover) {
+  const custom = post.coverUrl?.trim()
+  if (custom) {
+    return custom
+  }
+  const number = (post.id % COVER_COUNT) + 1
+  return `${COVER_LIBRARY_URL}/${String(number).padStart(3, '0')}.webp`
+}
+
+export function coverFor(post: PostCover) {
+  const source = articleCoverUrl(post)
   try {
     const url = new URL(source)
     if (url.hostname === 'images.unsplash.com') {

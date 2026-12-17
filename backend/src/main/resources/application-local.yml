@@ -26,15 +26,10 @@ blog:
     password: admin123
     display-name: Sonicge
   site:
-    default-site-name: /home/etge
+    default-site-name: sonicge
     default-display-name: Sonicge
     site-url: http://localhost:5173
     default-share-image:
-  github:
-    token: ${BLOG_GITHUB_TOKEN:}
-    cache-minutes: 30
-    timeout-seconds: 6
-    max-repositories: 20
   uploads:
     root-dir: ../data/uploads
     public-path: /uploads
