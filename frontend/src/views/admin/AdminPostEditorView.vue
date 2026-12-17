@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it'
+import { articleMarkdown, insertSideNote } from '@/services/sideNotes'
 import {
   ArrowLeft,
   Bold,
+  NotebookPen,
   CircleHelp,
   Code2,
   Expand,
@@ -119,11 +120,7 @@ const form = reactive<PostRequest>({
   categoryId: null,
 })
 
-const md = new MarkdownIt({
-  html: false,
-  linkify: true,
-  breaks: true,
-})
+const md = articleMarkdown()
 
 const postId = computed(() => Number(route.params.id))
 const isEditing = computed(() => route.name === 'admin-post-edit' && Number.isFinite(postId.value))
@@ -366,6 +363,17 @@ async function persistPost(status: SaveStatus) {
   } finally {
     saving.value = false
   }
+}
+
+function addSideNote() {
+  const input = contentInput.value
+  const { text, start } = insertSideNote(form.contentMarkdown, input?.selectionEnd ?? form.contentMarkdown.length)
+  form.contentMarkdown = text
+  nextTick(() => {
+    input?.focus()
+    input?.setSelectionRange(start, text.length)
+    if (input) input.scrollTop = input.scrollHeight
+  })
 }
 
 function wrapSelection(before: string, after = before, placeholder = '文字') {
@@ -850,6 +858,7 @@ onBeforeUnmount(() => {
               <button type="button" title="引用" aria-label="引用" @click="insertBlock('> ', '引用内容')"><Quote :size="16" /></button>
               <button type="button" title="代码" aria-label="代码" @click="wrapSelection('`', '`', 'code')"><Code2 :size="16" /></button>
               <button type="button" title="链接" aria-label="链接" @click="insertLink"><LinkIcon :size="16" /></button>
+              <button type="button" title="插入旁注" aria-label="插入旁注" @click="addSideNote"><NotebookPen :size="16" /></button>
               <button type="button" title="表格" aria-label="表格" @click="insertTable"><Table :size="16" /></button>
               <button type="button" title="上传图片" aria-label="上传图片" :disabled="uploadingBody" @click="chooseBodyImage">
                 <LoaderCircle v-if="uploadingBody" :size="16" class="spin" />
@@ -966,6 +975,7 @@ onBeforeUnmount(() => {
           <button type="button" title="引用" aria-label="引用" @click="insertBlock('> ', '引用内容')"><Quote :size="16" /></button>
           <button type="button" title="代码" aria-label="代码" @click="wrapSelection('`', '`', 'code')"><Code2 :size="16" /></button>
           <button type="button" title="链接" aria-label="链接" @click="insertLink"><LinkIcon :size="16" /></button>
+          <button type="button" title="插入旁注" aria-label="插入旁注" @click="addSideNote"><NotebookPen :size="16" /></button>
           <button type="button" title="表格" aria-label="表格" @click="insertTable"><Table :size="16" /></button>
           <button type="button" title="上传图片" aria-label="上传图片" :disabled="uploadingBody" @click="chooseBodyImage">
             <LoaderCircle v-if="uploadingBody" :size="16" class="spin" />

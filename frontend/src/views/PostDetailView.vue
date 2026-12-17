@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import MarkdownIt from 'markdown-it'
+import { articleMarkdown } from '@/services/sideNotes'
+import { useSideNotes } from '@/composables/useSideNotes'
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
@@ -53,11 +54,7 @@ const {
   resetToc,
 } = useArticleToc()
 
-const md = new MarkdownIt({
-  html: false,
-  linkify: true,
-  breaks: true,
-})
+const md = articleMarkdown()
 
 const defaultImageRenderer = md.renderer.rules.image
 md.renderer.rules.image = (tokens, idx, options, env, self) => {
@@ -77,6 +74,7 @@ const cleanMarkdown = computed(() =>
 
 const renderedContent = computed(() => renderMarkdown(cleanMarkdown.value))
 const html = computed(() => renderedContent.value.html)
+useSideNotes(postContentRef, html)
 const tocItems = computed(() => renderedContent.value.toc)
 const { activeHeadingId, readingProgress, tocPanelRef } = useReadingProgress(postContentRef, tocOpen)
 const minutes = computed(() => readingMinutes(cleanMarkdown.value))
@@ -121,13 +119,15 @@ function renderMarkdown(markdown: string): { html: string; toc: TocItem[] } {
   const tokens = md.parse(markdown, {})
   const toc: TocItem[] = []
 
+  const end = tokens.findIndex(token => token.type === 'footnote_block_open')
   tokens.forEach((token, index) => {
+    if (end !== -1 && index >= end) return
     if (token.type !== 'heading_open' || (token.tag !== 'h2' && token.tag !== 'h3')) {
       return
     }
 
     const inlineToken = tokens[index + 1]
-    const text = inlineToken?.type === 'inline' ? inlineToken.content.trim() : ''
+    const text = inlineToken?.type === 'inline' ? inlineToken.content.replace(/\[\^[^\]]+\]/g, '').trim() : ''
     if (!text) {
       return
     }

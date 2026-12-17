@@ -10828,3 +10828,38 @@ body:has(:is(.book-dialog,.keepsake-dialog)[open]) { overflow: hidden; }
   .book-object, .book-spine { transition: none; }
   .boot-song .card-wave i { animation: none; }
 }
+
+/* Article notes */
+.public-shell--article .post-content { position: relative; }
+.markdown-body .footnote-ref { line-height: 0; margin-inline: .12em; }
+.markdown-body .footnote-ref a {
+  padding: .1em .2em; text-decoration: none; font: 700 .88em Georgia, serif;
+  color: var(--article-accent, var(--green-strong));
+}
+.public-shell--article .post-content .margin-note {
+  display: block; list-style: none; margin: 12px 0 16px; padding: 6px 10px 6px 30px;
+  color: color-mix(in srgb, var(--public-muted) 78%, var(--public-heading));
+  border-left: 1px solid var(--public-accent-border); font-size: 13px;
+  line-height: 1.75; scroll-margin: var(--article-offset) 0 24px;
+  background: var(--public-accent-soft); text-align: start; overflow-wrap: anywhere;
+}
+.public-shell--article .post-content .margin-note[hidden] { display: none; }
+.public-shell--article .post-content .margin-note::before {
+  content: attr(data-number); float: left; margin-left: -22px; color: var(--article-accent);
+  font: bold 13px/1.75 Georgia, serif;
+}
+.public-shell--article .post-content .margin-note p { font-size: inherit; line-height: inherit; margin: 0 0 .4em; }
+.public-shell--article .post-content .margin-note > :last-child { margin-bottom: 0; }
+.public-shell--article .post-content .margin-note :is(pre, table, img) { max-width: 100%; }
+@media (min-width: 1240px) {
+  .public-shell--article .post-content .margin-note {
+    position: absolute; left: calc(100% + 38px); width: min(234px, 50vw - 430px);
+    margin: 0; background: none; transition: background .2s, border-color .2s;
+  }
+}
+.public-shell--article .post-content .margin-note.paired,
+.public-shell--article .post-content .footnote-ref a.paired {
+  color: var(--public-heading); background: var(--public-accent-wash); border-color: var(--article-accent);
+}
+.editor-preview .footnotes { font-size: .88em; }
+.editor-preview .footnotes-sep { margin-top: 24px; }
