@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Code2, Moon, Palette, Rss, Search, Send, Sun } from '@lucide/vue'
+import { Check, Moon, Palette, Rss, Search, Send, Sun } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSProperties } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 
@@ -7,20 +7,17 @@ import FogBrandMark from '@/components/FogBrandMark.vue'
 import PublicBootCover from '@/components/PublicBootCover.vue'
 import GitHubMark from '@/components/GitHubMark.vue'
 import PublicCommandPalette from '@/components/PublicCommandPalette.vue'
-import RainReadingBackdrop from '@/components/RainReadingBackdrop.vue'
-import ReadingModeSwitch from '@/components/ReadingModeSwitch.vue'
 import homeAmbientImageUrl from '@/assets/home-coder-studio.png'
 import { usePublicTheme, type PublicThemeMode } from '@/composables/usePublicTheme'
-import { useReadingMode } from '@/composables/useReadingMode'
-import { DEFAULT_SITE_PROFILE } from '@/config/site'
+import { DEFAULT_SITE_PROFILE, HOME_MOTTO } from '@/config/site'
 import {
   api,
   type CategoryResponse,
   type PostSummaryResponse,
   type PresenceStatusResponse,
   type SiteProfileResponse,
-  type TagResponse,
 } from '@/services/api'
+import { visit } from '@/services/keepsakes'
 import { setPageMeta } from '@/services/seo'
 
 const route = useRoute()
@@ -29,7 +26,6 @@ const BOOT_SESSION_KEY = 'taoge-blog-home-boot-seen'
 const profile = ref<SiteProfileResponse | null>(null)
 const posts = ref<PostSummaryResponse[]>([])
 const categories = ref<CategoryResponse[]>([])
-const tags = ref<TagResponse[]>([])
 const commandOpen = ref(false)
 const themeOpen = ref(false)
 const themeTrigger = ref<HTMLButtonElement | null>(null)
@@ -39,10 +35,8 @@ const bootPresence = ref<PresenceStatusResponse | null>(null)
 const bootPresenceUnavailable = ref(false)
 const bootPresenceLoading = ref(false)
 const bootCoverVisible = ref(route.name === 'home' && !hasSeenBootCover())
-const bootCoverEntered = ref(false)
-const showBootScene = ref(typeof window !== 'undefined' && window.matchMedia('(min-width: 761px)').matches)
+const homeRevealed = ref(false)
 const showAmbientScene = ref(typeof window !== 'undefined' && window.matchMedia('(min-width: 1366px)').matches)
-let bootSceneMedia: MediaQueryList | null = null
 let ambientSceneMedia: MediaQueryList | null = null
 
 const {
@@ -51,18 +45,16 @@ const {
   selectedAccentId,
   customAccentInput,
   publicThemeStyle,
+  toggleThemeMode,
   setThemeMode,
   setAccentPreset,
   setCustomAccent,
   resetArticleCoverAccent,
 } = usePublicTheme()
-const { readingMode, setReadingMode } = useReadingMode()
 
 const navItems = [
   { label: '首页', to: '/' },
-  { label: '专栏', to: '/series' },
-  { label: '探索', to: '/explore' },
-  { label: '项目', to: '/projects' },
+  { label: '书架', to: '/books' },
   { label: '关于', to: '/about' },
 ]
 
@@ -70,10 +62,11 @@ const siteName = computed(() => profile.value?.siteName?.trim() || DEFAULT_SITE_
 const displayName = computed(() => profile.value?.displayName?.trim() || DEFAULT_SITE_PROFILE.displayName)
 const slogan = computed(() => profile.value?.slogan?.trim() || '')
 const avatarUrl = computed(() => profile.value?.avatarUrl?.trim() || DEFAULT_SITE_PROFILE.avatarUrl)
-const homeSceneImageUrl = computed(() => profile.value?.bootCoverImageUrl?.trim() || homeAmbientImageUrl)
-const bootSceneImageUrl = computed(() => showBootScene.value ? homeSceneImageUrl.value : '')
+const ambientVisible = computed(() => showAmbientScene.value && (
+  route.name === 'explore' || (route.name === 'home' && (!bootCoverVisible.value || homeRevealed.value))
+))
 const homeAmbientStyle = computed<CSSProperties>(() => ({
-  '--public-home-ambient-image': `url(${JSON.stringify(homeSceneImageUrl.value)})`,
+  '--public-home-ambient-image': `url(${JSON.stringify(homeAmbientImageUrl)})`,
 }))
 const currentYear = new Date().getFullYear()
 const isArticleRoute = computed(() => route.name === 'post-detail')
@@ -95,7 +88,8 @@ function hasSeenBootCover() {
 }
 
 function markBootCoverSeen() {
-  bootCoverEntered.value = true
+  homeRevealed.value = true
+  if (hasSeenBootCover()) return
   try {
     window.sessionStorage.setItem(BOOT_SESSION_KEY, '1')
   } catch {
@@ -104,7 +98,7 @@ function markBootCoverSeen() {
 }
 
 async function loadBootPresence() {
-  if (bootPresenceLoading.value || bootPresence.value) {
+  if (bootPresenceLoading.value) {
     return
   }
   bootPresenceLoading.value = true
@@ -112,6 +106,7 @@ async function loadBootPresence() {
   try {
     bootPresence.value = await api.publicPresence()
   } catch {
+    bootPresence.value = null
     bootPresenceUnavailable.value = true
   } finally {
     bootPresenceLoading.value = false
@@ -128,21 +123,17 @@ function syncBootCoverForRoute() {
     return
   }
   bootCoverVisible.value = true
-  bootCoverEntered.value = false
   void loadBootPresence()
 }
 
 function enterBlog() {
   markBootCoverSeen()
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  publicShellRef.value?.scrollIntoView({
-    behavior: reducedMotion ? 'auto' : 'smooth',
-    block: 'start',
-  })
+  publicShellRef.value?.scrollIntoView({ behavior: 'instant', block: 'start' })
+  document.getElementById('public-main-content')?.focus({ preventScroll: true })
 }
 
 function handleBootScroll() {
-  if (bootCoverVisible.value && route.name === 'home' && window.scrollY > 20) {
+  if (!homeRevealed.value && bootCoverVisible.value && route.name === 'home' && window.scrollY > 20) {
     markBootCoverSeen()
   }
 }
@@ -156,6 +147,7 @@ function handleBootKeydown(event: KeyboardEvent) {
     return
   }
   if (event.key === 'Enter' || event.key === 'PageDown') {
+    if (!publicShellRef.value || publicShellRef.value.getBoundingClientRect().top <= 0) return
     event.preventDefault()
     enterBlog()
   }
@@ -172,6 +164,7 @@ function closeCommandPalette() {
 }
 
 function handleCommandShortcut(event: KeyboardEvent) {
+  if (document.querySelector('dialog[open]')) return
   if (event.defaultPrevented || event.repeat || event.altKey) {
     return
   }
@@ -210,9 +203,6 @@ function handleThemeFocusOut() {
 }
 
 function chooseThemeMode(mode: PublicThemeMode) {
-  if (mode === 'light' && readingMode.value === 'rain-night') {
-    setReadingMode('default')
-  }
   setThemeMode(mode)
 }
 
@@ -229,7 +219,6 @@ function handleDocumentClick(event: MouseEvent) {
 }
 
 function syncSceneMedia() {
-  showBootScene.value = bootSceneMedia?.matches ?? false
   showAmbientScene.value = ambientSceneMedia?.matches ?? false
 }
 
@@ -241,7 +230,7 @@ function routeMeta() {
     series: `专栏 - ${currentSiteName}`,
     'series-detail': `专栏 - ${currentSiteName}`,
     explore: `探索 - ${currentSiteName}`,
-    projects: `项目 - ${currentSiteName}`,
+    books: `书架 - ${currentSiteName}`,
     about: `关于 - ${currentSiteName}`,
     'not-found': `页面未找到 - ${currentSiteName}`,
   }
@@ -251,9 +240,9 @@ function routeMeta() {
   }
   const routeDescriptions: Record<string, string> = {
     series: '按章节阅读完整的专题与系列文章。',
-    'series-detail': '浏览专栏目录与章节阅读进度。',
-    explore: '按分类与标签探索博客内容。',
-    projects: '查看作者持续维护的 GitHub 项目。',
+    'series-detail': '浏览专栏目录与章节内容。',
+    explore: '按分类探索博客内容。',
+    books: 'etge 的技术书架。',
     about: '关于作者和这个博客。',
     'not-found': '当前访问的页面不存在或已经移动。',
   }
@@ -277,21 +266,19 @@ watch(() => route.fullPath, () => {
 watch(profile, routeMeta)
 
 onMounted(async () => {
-  bootSceneMedia = window.matchMedia('(min-width: 761px)')
+  visit('visit', new Date())
   ambientSceneMedia = window.matchMedia('(min-width: 1366px)')
   syncSceneMedia()
-  bootSceneMedia.addEventListener('change', syncSceneMedia)
   ambientSceneMedia.addEventListener('change', syncSceneMedia)
   document.addEventListener('click', handleDocumentClick)
   window.addEventListener('scroll', handleBootScroll, { passive: true })
   window.addEventListener('keydown', handleBootKeydown)
   window.addEventListener('keydown', handleCommandShortcut)
   syncBootCoverForRoute()
-  const [profileResult, postResult, categoryResult, tagResult] = await Promise.allSettled([
+  const [profileResult, postResult, categoryResult] = await Promise.allSettled([
     api.publicSiteProfile(),
     api.publicPosts(),
     api.publicCategories(),
-    api.publicTags(),
   ])
   if (profileResult.status === 'fulfilled') {
     profile.value = profileResult.value
@@ -302,14 +289,10 @@ onMounted(async () => {
   if (categoryResult.status === 'fulfilled') {
     categories.value = categoryResult.value
   }
-  if (tagResult.status === 'fulfilled') {
-    tags.value = tagResult.value
-  }
   routeMeta()
 })
 
 onBeforeUnmount(() => {
-  bootSceneMedia?.removeEventListener('change', syncSceneMedia)
   ambientSceneMedia?.removeEventListener('change', syncSceneMedia)
   document.removeEventListener('click', handleDocumentClick)
   window.removeEventListener('scroll', handleBootScroll)
@@ -321,19 +304,20 @@ onBeforeUnmount(() => {
 <template>
   <PublicBootCover
     v-if="bootCoverVisible"
-    :site-name="siteName"
+    :site-name="HOME_MOTTO"
     :theme="themeMode"
-    :background-image-url="bootSceneImageUrl"
     :presence="bootPresence"
     :presence-unavailable="bootPresenceUnavailable"
-    :entered="bootCoverEntered"
+    :texture="profile?.bootCoverImageUrl"
+    :accent="String(publicThemeStyle['--public-accent'])"
     :data-theme="themeMode"
     :style="publicThemeStyle"
+    @refresh="loadBootPresence"
     @enter="enterBlog"
   />
 
   <div
-    v-if="showAmbientScene && (route.name === 'home' || route.name === 'explore')"
+    v-if="ambientVisible"
     class="public-home-ambient"
     :class="{ 'public-home-ambient--explore': route.name === 'explore' }"
     :data-theme="themeMode"
@@ -354,17 +338,14 @@ onBeforeUnmount(() => {
       'public-shell--home': route.name === 'home',
       'public-shell--explore': route.name === 'explore',
       'public-shell--series': route.name === 'series' || route.name === 'series-detail',
-      'public-shell--projects': route.name === 'projects',
     }"
     :data-theme="themeMode"
-    :data-reading-mode="isArticleRoute ? readingMode : undefined"
     :style="publicThemeStyle"
   >
-    <RainReadingBackdrop v-if="isArticleRoute && readingMode === 'rain-night'" />
     <aside v-if="!isWideRoute" class="public-sidebar">
       <section class="public-profile">
         <img :src="avatarUrl" :alt="displayName" width="86" height="86" loading="lazy" decoding="async" />
-        <FogBrandMark :label="siteName" :theme="themeMode" />
+        <FogBrandMark label="etge" :theme="themeMode" />
         <p v-if="slogan">{{ slogan }}</p>
         <div class="public-socials">
           <a v-if="profile?.githubUrl" :href="profile.githubUrl" target="_blank" rel="noreferrer" aria-label="GitHub"><GitHubMark :size="17" /></a>
@@ -381,10 +362,6 @@ onBeforeUnmount(() => {
         <div>
           <dt>{{ categories.length }}</dt>
           <dd>分类</dd>
-        </div>
-        <div>
-          <dt>{{ tags.length }}</dt>
-          <dd>标签</dd>
         </div>
       </dl>
 
@@ -407,10 +384,12 @@ onBeforeUnmount(() => {
     <main id="public-main-content" class="public-main" tabindex="-1">
       <header class="public-topbar">
         <RouterLink v-if="isWideRoute" class="public-topbar-brand" to="/">
-          <span class="brand-mark"><Code2 :size="16" /></span>
+          <span class="brand-mark">
+            <img :src="avatarUrl" :alt="`${displayName}的头像`" width="46" height="46" decoding="async" />
+          </span>
           <span>
-            <strong>{{ siteName }}</strong>
-            <small v-if="slogan">{{ slogan }}</small>
+            <strong>{{ displayName }}</strong>
+            <small v-if="slogan && !isArticleRoute">{{ slogan }}</small>
           </span>
         </RouterLink>
         <nav v-if="isWideRoute" aria-label="顶部导航">
@@ -424,7 +403,18 @@ onBeforeUnmount(() => {
           </RouterLink>
         </nav>
         <div class="public-actions" :class="{ 'public-actions--only': !isWideRoute }">
+          <button
+            v-if="isArticleRoute"
+            type="button"
+            class="article-theme-toggle"
+            :aria-label="themeMode === 'light' ? '切换深色模式' : '切换浅色模式'"
+            @click="toggleThemeMode"
+          >
+            <Sun v-if="themeMode === 'light'" :size="20" />
+            <Moon v-else :size="20" />
+          </button>
           <div
+            v-else
             ref="themeRoot"
             class="public-theme"
             @focusout="handleThemeFocusOut"
@@ -454,7 +444,6 @@ onBeforeUnmount(() => {
                   <span>暗色</span>
                 </button>
               </div>
-              <ReadingModeSwitch v-if="isArticleRoute" compact />
               <div class="theme-swatches" role="group" aria-label="强调色">
                 <button
                   v-for="preset in accentPresets"
@@ -488,7 +477,8 @@ onBeforeUnmount(() => {
             @click.stop="openCommandPalette"
           >
             <Search :size="17" />
-            <span aria-hidden="true">CTRL K</span>
+            <span v-if="isArticleRoute" aria-hidden="true">搜索 <kbd>Ctrl K</kbd></span>
+            <span v-else aria-hidden="true">CTRL K</span>
           </button>
         </div>
       </header>

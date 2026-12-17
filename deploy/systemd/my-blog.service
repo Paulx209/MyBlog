@@ -1,0 +1,33 @@
+[Unit]
+Description=Etge blog backend
+After=network-online.target mysql.service
+Wants=network-online.target
+Requires=mysql.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=my-blog
+Group=my-blog
+WorkingDirectory=/var/lib/my-blog
+EnvironmentFile=/etc/my-blog/my-blog.env
+ExecStart=/usr/bin/java -jar /opt/my-blog/current/app.jar
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=45
+SuccessExitStatus=143
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/my-blog
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=512M
+TasksMax=128
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

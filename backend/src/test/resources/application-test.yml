@@ -21,7 +21,7 @@ blog:
     password: admin123
     display-name: Sonicge
   site:
-    default-site-name: /home/etge
+    default-site-name: sonicge
     default-display-name: Sonicge
   uploads:
     root-dir: target/test-uploads
@@ -34,7 +34,7 @@ blog:
     report-token: test-presence-token
   analytics:
     read-dedupe-window-minutes: 30
-    duplicate-retention-days: 7
+    event-retention-days: 90
     cleanup-cron: 0 15 3 * * *
   chat:
     rate-limit-minutes: 1

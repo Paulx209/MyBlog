@@ -10,7 +10,6 @@ const PostDetailView = () => import('@/views/PostDetailView.vue')
 const SeriesView = () => import('@/views/SeriesView.vue')
 const SeriesDetailView = () => import('@/views/SeriesDetailView.vue')
 const ExploreView = () => import('@/views/ExploreView.vue')
-const ProjectsView = () => import('@/views/ProjectsView.vue')
 const AboutView = () => import('@/views/AboutView.vue')
 const NotFoundView = () => import('@/views/NotFoundView.vue')
 const AdminLoginView = () => import('@/views/admin/AdminLoginView.vue')
@@ -22,7 +21,6 @@ const AdminTaxonomyView = () => import('@/views/admin/AdminTaxonomyView.vue')
 const AdminCommentsView = () => import('@/views/admin/AdminCommentsView.vue')
 const AdminMessagesView = () => import('@/views/admin/AdminMessagesView.vue')
 const AdminProfileView = () => import('@/views/admin/AdminProfileView.vue')
-
 const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -59,11 +57,6 @@ const router = createRouter({
           component: SeriesDetailView,
         },
         {
-          path: 'projects',
-          name: 'projects',
-          component: ProjectsView,
-        },
-        {
           path: 'explore',
           name: 'explore',
           component: ExploreView,
@@ -77,12 +70,9 @@ const router = createRouter({
           }),
         },
         {
-          path: 'tags',
-          name: 'tags',
-          redirect: (to) => ({
-            name: 'explore',
-            query: { ...to.query, type: 'tag' },
-          }),
+          path: 'books',
+          name: 'books',
+          component: () => import('@/views/BooksView.vue'),
         },
         {
           path: 'about',
@@ -141,15 +131,7 @@ const router = createRouter({
           path: 'categories',
           name: 'admin-categories',
           component: AdminTaxonomyView,
-          props: { type: 'categories' },
           meta: { title: '分类管理' },
-        },
-        {
-          path: 'tags',
-          name: 'admin-tags',
-          component: AdminTaxonomyView,
-          props: { type: 'tags' },
-          meta: { title: '标签管理' },
         },
         {
           path: 'comments',

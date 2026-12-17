@@ -1,6 +1,6 @@
 import { parseDocument } from 'yaml'
 
-import type { CategoryResponse, TagResponse } from '@/services/api'
+import type { CategoryResponse } from '@/services/api'
 import { slugify } from '@/services/slug'
 
 export const MARKDOWN_IMPORT_MAX_BYTES = 2 * 1024 * 1024
@@ -19,8 +19,6 @@ const KNOWN_FRONT_MATTER_FIELDS = new Set([
   'image',
   'category',
   'categories',
-  'tag',
-  'tags',
   'status',
   'draft',
   'date',
@@ -52,11 +50,10 @@ export interface MarkdownImportDraft {
   contentMarkdown: string
   coverUrl: string
   categoryId: number | null
-  tagIds: number[]
 }
 
 export interface MarkdownImportWarning {
-  code: 'IGNORED_PUBLISHING_FIELDS' | 'LOCAL_IMAGES' | 'MULTIPLE_CATEGORIES' | 'UNKNOWN_CATEGORY' | 'UNKNOWN_FIELDS' | 'UNKNOWN_TAGS'
+  code: 'IGNORED_PUBLISHING_FIELDS' | 'LOCAL_IMAGES' | 'MULTIPLE_CATEGORIES' | 'UNKNOWN_CATEGORY' | 'UNKNOWN_FIELDS'
   message: string
 }
 
@@ -67,7 +64,6 @@ export interface MarkdownImportResult {
 
 export interface MarkdownImportContext {
   categories: CategoryResponse[]
-  tags: TagResponse[]
 }
 
 export class MarkdownImportError extends Error {
@@ -151,19 +147,6 @@ export function parseMarkdownArticle(source: string, fileName: string, context: 
     })
   }
 
-  const tagNames = uniqueNames(firstList(normalizedMetadata, ['tags', 'tag']))
-  const matchedTags = tagNames
-    .map((name) => taxonomyMatch(name, context.tags))
-    .filter((tag): tag is TagResponse => Boolean(tag))
-  const tagIds = [...new Set(matchedTags.map((tag) => tag.id))]
-  const unmatchedTags = unmatchedTaxonomies(tagNames, context.tags)
-  if (unmatchedTags.length > 0) {
-    warnings.push({
-      code: 'UNKNOWN_TAGS',
-      message: `未匹配标签：${unmatchedTags.join('、')}，导入不会自动创建标签。`,
-    })
-  }
-
   const localImages = findLocalImageReferences(contentMarkdown)
   if (localImages.length > 0) {
     warnings.push({
@@ -197,7 +180,6 @@ export function parseMarkdownArticle(source: string, fileName: string, context: 
       contentMarkdown,
       coverUrl,
       categoryId: categoryMatch?.id ?? null,
-      tagIds,
     },
     warnings,
   }

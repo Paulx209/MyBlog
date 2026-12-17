@@ -6,7 +6,6 @@ import cn.timothy.blog.domain.PostStatus;
 import cn.timothy.blog.domain.Series;
 import cn.timothy.blog.domain.SeriesStatus;
 import cn.timothy.blog.domain.SiteProfile;
-import cn.timothy.blog.domain.Tag;
 import cn.timothy.blog.repository.PostRepository;
 import cn.timothy.blog.repository.SeriesRepository;
 import cn.timothy.blog.repository.SiteProfileRepository;
@@ -70,9 +69,6 @@ public class SeoFeedService {
             if (post.getCategory() != null) {
                 element(xml, "category", post.getCategory().getName());
             }
-            for (Tag tag : post.getTags()) {
-                element(xml, "category", tag.getName());
-            }
             xml.append("</item>\n");
         }
 
@@ -88,7 +84,6 @@ public class SeoFeedService {
         sitemapUrl(xml, "/", "daily");
         sitemapUrl(xml, "/series", "weekly");
         sitemapUrl(xml, "/explore", "weekly");
-        sitemapUrl(xml, "/projects", "weekly");
         sitemapUrl(xml, "/about", "monthly");
         for (Series series : seriesRepository.findByStatusOrderByUpdatedAtDesc(SeriesStatus.PUBLISHED)) {
             sitemapUrl(xml, "/series/" + series.getSlug(), "weekly", series.getUpdatedAt());

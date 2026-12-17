@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { Bookmark, LayoutGrid, Sprout } from '@lucide/vue'
+import { LayoutGrid, Sprout } from '@lucide/vue'
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import ReadingCup from '@/components/ReadingCup.vue'
-import { useReadingState } from '@/composables/useReadingState'
 import { api, ApiError, type PostSummaryResponse } from '@/services/api'
 import { coverFor, formatDate, postDate } from '@/services/format'
 
@@ -15,7 +13,6 @@ const router = useRouter()
 const posts = ref<PostSummaryResponse[]>([])
 const loading = ref(true)
 const errorMessage = ref('')
-const { isRead, isSaved, progressFor } = useReadingState()
 
 const viewMode = computed<HomeViewMode>(() => route.query.view === 'timeline' ? 'timeline' : 'cards')
 const timelineYears = computed(() => {
@@ -36,9 +33,7 @@ const timelineYears = computed(() => {
 })
 
 function postTrail(post: PostSummaryResponse) {
-  const labels = [post.category?.name || '未分类']
-  labels.push(...post.tags.slice(0, 2).map((tag) => `#${tag.name}`))
-  return labels.join(' · ')
+  return post.category?.name || '未分类'
 }
 
 async function selectView(mode: HomeViewMode) {
@@ -117,7 +112,6 @@ onMounted(() => {
           v-for="post in posts"
           :key="post.id"
           class="post-list-item"
-          :class="{ 'is-read': isRead(post.slug) }"
           :to="`/posts/${post.slug}`"
         >
           <span class="home-card-cover">
@@ -130,12 +124,6 @@ onMounted(() => {
               <span>{{ postTrail(post) }}</span>
             </span>
           </div>
-          <span class="home-card-reading-visual">
-            <ReadingCup :progress="progressFor(post.slug)" size="compact" />
-            <span v-if="isSaved(post.slug)" class="home-reading-saved-mark" aria-label="已加入稍后读" title="已加入稍后读">
-              <Bookmark :size="12" aria-hidden="true" />
-            </span>
-          </span>
         </RouterLink>
       </div>
 
@@ -164,12 +152,6 @@ onMounted(() => {
               <span class="home-vine-entry-copy">
                 <strong>{{ post.title }}</strong>
                 <small>{{ postTrail(post) }}</small>
-              </span>
-              <span class="home-card-reading-visual">
-                <ReadingCup :progress="progressFor(post.slug)" size="compact" />
-                <span v-if="isSaved(post.slug)" class="home-reading-saved-mark" aria-label="已加入稍后读" title="已加入稍后读">
-                  <Bookmark :size="12" aria-hidden="true" />
-                </span>
               </span>
             </RouterLink>
           </div>

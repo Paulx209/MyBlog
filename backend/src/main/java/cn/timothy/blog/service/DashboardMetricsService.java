@@ -7,17 +7,16 @@ import cn.timothy.blog.api.dto.ReadTrendPointResponse;
 import cn.timothy.blog.domain.Post;
 import cn.timothy.blog.domain.PostStatus;
 import cn.timothy.blog.repository.CommentRepository;
-import cn.timothy.blog.repository.PostReadCount;
 import cn.timothy.blog.repository.PostReadEventRepository;
 import cn.timothy.blog.repository.PostRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.function.Function;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,33 +25,37 @@ import org.springframework.transaction.annotation.Transactional;
 public class DashboardMetricsService {
 
     private static final DateTimeFormatter TREND_DATE_FORMAT = DateTimeFormatter.ofPattern("MM-dd");
+    private static final ZoneId ANALYTICS_ZONE = ZoneId.of("Asia/Shanghai");
 
     private final PostRepository postRepository;
     private final PostReadEventRepository readEventRepository;
     private final CommentRepository commentRepository;
     private final ActivityLogService activityLogService;
+    private final Clock clock;
 
     public DashboardMetricsService(
         PostRepository postRepository,
         PostReadEventRepository readEventRepository,
         CommentRepository commentRepository,
-        ActivityLogService activityLogService
+        ActivityLogService activityLogService,
+        Clock clock
     ) {
         this.postRepository = postRepository;
         this.readEventRepository = readEventRepository;
         this.commentRepository = commentRepository;
         this.activityLogService = activityLogService;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
     public DashboardMetricsResponse metrics() {
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(clock.withZone(ANALYTICS_ZONE));
         LocalDate firstTrendDay = today.minusDays(6);
         LocalDateTime trendStart = firstTrendDay.atStartOfDay();
 
         long publishedPosts = postRepository.countByStatus(PostStatus.PUBLISHED);
         long draftPosts = postRepository.countByStatus(PostStatus.DRAFT);
-        long totalReads = readEventRepository.countByCountedTrue();
+        long totalReads = postRepository.sumReadCounts();
         long todayReads = readEventRepository.countByCountedTrueAndCreatedAtAfter(today.atStartOfDay().minusNanos(1));
 
         return new DashboardMetricsResponse(
@@ -88,24 +91,8 @@ public class DashboardMetricsService {
     }
 
     private List<HotPostResponse> hotPosts() {
-        List<PostReadCount> readCounts = readEventRepository.findTopPostReadCounts(
-            PostStatus.PUBLISHED,
-            PageRequest.of(0, 5)
-        );
-        if (readCounts.isEmpty()) {
-            return postRepository.findByStatusOrderByPublishedAtDesc(PostStatus.PUBLISHED).stream()
-                .limit(5)
-                .map(post -> toHotPost(post, 0))
-                .toList();
-        }
-
-        List<Long> postIds = readCounts.stream().map(PostReadCount::postId).toList();
-        Map<Long, Post> posts = postRepository.findAllById(postIds).stream()
-            .collect(Collectors.toMap(Post::getId, Function.identity()));
-
-        return readCounts.stream()
-            .filter(entry -> posts.containsKey(entry.postId()))
-            .map(entry -> toHotPost(posts.get(entry.postId()), entry.readCount()))
+        return postRepository.findPopularByStatus(PostStatus.PUBLISHED, PageRequest.of(0, 5)).stream()
+            .map(post -> toHotPost(post, post.getReadCount()))
             .toList();
     }
 

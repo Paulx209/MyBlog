@@ -3,29 +3,15 @@ import { ArrowRight, BookOpen, RefreshCw } from '@lucide/vue'
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { useReadingState } from '@/composables/useReadingState'
 import { api, type SeriesSummaryResponse } from '@/services/api'
 import { formatFullDate } from '@/services/format'
 
 const seriesList = ref<SeriesSummaryResponse[]>([])
 const loading = ref(true)
 const errorMessage = ref('')
-const { isRead, progressFor } = useReadingState()
 
 function statusLabel(series: SeriesSummaryResponse) {
   return series.progressStatus === 'COMPLETED' ? '已完结' : '连载中'
-}
-
-function progressPercent(series: SeriesSummaryResponse) {
-  if (series.chapterSlugs.length === 0) {
-    return 0
-  }
-  const total = series.chapterSlugs.reduce((sum, slug) => sum + progressFor(slug), 0)
-  return Math.round(total / series.chapterSlugs.length)
-}
-
-function completedChapters(series: SeriesSummaryResponse) {
-  return series.chapterSlugs.filter((slug) => isRead(slug)).length
 }
 
 async function loadSeries() {
@@ -86,12 +72,9 @@ onMounted(loadSeries)
           <strong>{{ series.title }}</strong>
           <small v-if="series.description">{{ series.description }}</small>
         </span>
-        <span class="series-ledger-progress">
-          <span>{{ completedChapters(series) }} / {{ series.chapterCount }} 章</span>
-          <span class="series-progress-track" aria-hidden="true">
-            <span :style="{ width: `${progressPercent(series)}%` }"></span>
-          </span>
-          <small>{{ progressPercent(series) > 0 ? `已读 ${progressPercent(series)}%` : '查看目录' }}</small>
+        <span class="series-ledger-count">
+          <span>{{ series.chapterCount }} 章</span>
+          <small>查看目录</small>
         </span>
         <ArrowRight :size="17" aria-hidden="true" />
       </RouterLink>

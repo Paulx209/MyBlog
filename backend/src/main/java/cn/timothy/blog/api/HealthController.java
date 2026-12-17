@@ -1,8 +1,6 @@
 package cn.timothy.blog.api;
 
-import cn.timothy.blog.config.BlogUploadProperties;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import cn.timothy.blog.service.StorageService;
 import java.sql.Connection;
 import java.time.Instant;
 import java.util.LinkedHashMap;
@@ -21,11 +19,11 @@ public class HealthController {
     private static final int DATABASE_VALIDATION_TIMEOUT_SECONDS = 2;
 
     private final DataSource dataSource;
-    private final BlogUploadProperties uploadProperties;
+    private final StorageService storageService;
 
-    public HealthController(DataSource dataSource, BlogUploadProperties uploadProperties) {
+    public HealthController(DataSource dataSource, StorageService storageService) {
         this.dataSource = dataSource;
-        this.uploadProperties = uploadProperties;
+        this.storageService = storageService;
     }
 
     @GetMapping("/health")
@@ -56,9 +54,7 @@ public class HealthController {
 
     private boolean storageReady() {
         try {
-            Path root = Path.of(uploadProperties.getRootDir()).toAbsolutePath().normalize();
-            Files.createDirectories(root);
-            return Files.isDirectory(root) && Files.isWritable(root);
+            return storageService.isReady();
         } catch (Exception ex) {
             return false;
         }

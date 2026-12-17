@@ -3,7 +3,6 @@ import { BookOpen, Camera, Code2, Feather, Folder, PenLine, Sprout } from '@luci
 import { computed, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { useReadingState } from '@/composables/useReadingState'
 import { api, ApiError, type CategoryResponse, type PostSummaryResponse } from '@/services/api'
 import { formatDate, postDate } from '@/services/format'
 
@@ -15,7 +14,6 @@ const loadingCategories = ref(true)
 const loadingPosts = ref(false)
 const categoriesError = ref('')
 const postsError = ref('')
-const { statusLabel } = useReadingState()
 let postsRequestId = 0
 
 const icons = [PenLine, Code2, Camera, Sprout, BookOpen, Feather, Folder]
@@ -124,7 +122,6 @@ watch(selectedSlug, (slug) => {
       <RouterLink v-for="post in posts" :key="post.id" :to="`/posts/${post.slug}`">
         <span>{{ formatDate(postDate(post)) }}</span>
         <strong>{{ post.title }}</strong>
-        <small v-if="statusLabel(post.slug)" class="reading-badge compact">{{ statusLabel(post.slug) }}</small>
       </RouterLink>
     </template>
   </section>

@@ -197,7 +197,7 @@ public class CommentService {
     }
 
     private Post getPublishedPost(String slug) {
-        return postRepository.findWithCategoryAndTagsBySlug(slug)
+        return postRepository.findWithCategoryBySlug(slug)
             .filter(post -> post.getStatus() == PostStatus.PUBLISHED)
             .orElseThrow(() -> BlogException.notFound("文章不存在或未发布"));
     }

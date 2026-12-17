@@ -5,10 +5,12 @@ spring:
     password:
     driver-class-name: org.h2.Driver
   flyway:
-    enabled: false
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 12
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
   h2:
     console:
       enabled: true
@@ -24,15 +26,10 @@ blog:
     password: admin123
     display-name: Sonicge
   site:
-    default-site-name: /home/etge
+    default-site-name: sonicge
     default-display-name: Sonicge
     site-url: http://localhost:5173
     default-share-image:
-  github:
-    token: ${BLOG_GITHUB_TOKEN:}
-    cache-minutes: 30
-    timeout-seconds: 6
-    max-repositories: 20
   uploads:
     root-dir: ../data/uploads
     public-path: /uploads
@@ -44,7 +41,7 @@ blog:
     report-token: ${BLOG_PRESENCE_REPORT_TOKEN:local-presence-token}
   analytics:
     read-dedupe-window-minutes: 30
-    duplicate-retention-days: 7
+    event-retention-days: 90
     cleanup-cron: 0 15 3 * * *
   comments:
     rate-limit-minutes: 10
@@ -69,3 +66,7 @@ blog:
     trust-forwarded-headers: false
     request-id-header: X-Request-Id
     max-user-agent-length: 160
+  feishu:
+    public-doc-endpoint: https://feishu.cn/doc-api/raw
+    image-download-timeout-seconds: 15
+    document-fetch-timeout-seconds: 30

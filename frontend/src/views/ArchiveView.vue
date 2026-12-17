@@ -2,14 +2,12 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-import { useReadingState } from '@/composables/useReadingState'
 import { api, ApiError, type ArchiveYearResponse } from '@/services/api'
 import { formatDate, postDate } from '@/services/format'
 
 const archive = ref<ArchiveYearResponse[]>([])
 const loading = ref(true)
 const errorMessage = ref('')
-const { statusLabel } = useReadingState()
 
 async function loadArchive() {
   loading.value = true
@@ -51,7 +49,6 @@ onMounted(() => {
       <RouterLink v-for="post in year.posts" :key="post.id" :to="`/posts/${post.slug}`" class="archive-row">
         <time>{{ formatDate(postDate(post)) }}</time>
         <span>{{ post.title }}</span>
-        <small v-if="statusLabel(post.slug)" class="reading-badge compact">{{ statusLabel(post.slug) }}</small>
       </RouterLink>
     </div>
   </section>

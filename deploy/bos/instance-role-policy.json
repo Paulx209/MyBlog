@@ -1,0 +1,11 @@
+{
+  "accessControlList": [
+    {
+      "service": "bce:bos",
+      "region": "bj",
+      "effect": "Allow",
+      "permission": ["PutObject"],
+      "resource": ["etge209/blog-images/*"]
+    }
+  ]
+}

@@ -10,10 +10,17 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "post_read_events")
+@Table(
+    name = "post_read_events",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uk_post_read_events_dedupe_bucket",
+        columnNames = {"post_id", "ip_address", "dedupe_bucket"}
+    )
+)
 public class PostReadEvent {
 
     @Id
@@ -32,6 +39,9 @@ public class PostReadEvent {
 
     @Column(nullable = false)
     private boolean counted;
+
+    @Column(name = "dedupe_bucket")
+    private Long dedupeBucket;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -70,6 +80,14 @@ public class PostReadEvent {
 
     public void setCounted(boolean counted) {
         this.counted = counted;
+    }
+
+    public Long getDedupeBucket() {
+        return dedupeBucket;
+    }
+
+    public void setDedupeBucket(Long dedupeBucket) {
+        this.dedupeBucket = dedupeBucket;
     }
 
     public LocalDateTime getCreatedAt() {

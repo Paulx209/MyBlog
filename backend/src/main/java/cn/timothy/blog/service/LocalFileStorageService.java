@@ -6,24 +6,13 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
+@ConditionalOnProperty(prefix = "blog.uploads", name = "provider", havingValue = "local", matchIfMissing = true)
 public class LocalFileStorageService implements StorageService {
-
-    private static final DateTimeFormatter MONTH_PATH = DateTimeFormatter.ofPattern("yyyy/MM");
-    private static final Map<String, Set<String>> ALLOWED_CONTENT_TYPES = Map.of(
-        "image/jpeg", Set.of("jpg", "jpeg"),
-        "image/png", Set.of("png"),
-        "image/webp", Set.of("webp")
-    );
 
     private final BlogUploadProperties properties;
 
@@ -33,16 +22,8 @@ public class LocalFileStorageService implements StorageService {
 
     @Override
     public StoredFile saveImage(MultipartFile file) {
-        validateFile(file);
-
-        String originalFilename = safeOriginalFilename(file);
-        String contentType = normalizeContentType(file.getContentType());
-        String extension = extensionOf(originalFilename);
-        validateType(contentType, extension);
-
-        String monthPath = MONTH_PATH.format(LocalDate.now());
-        String storedFilename = UUID.randomUUID() + "." + extension;
-        String storageKey = monthPath + "/" + storedFilename;
+        ImageUploadValidator.ValidatedImage image = new ImageUploadValidator(properties).validate(file);
+        String storageKey = image.storageKey();
         Path target = rootDir().resolve(storageKey.replace("/", java.io.File.separator)).normalize();
         ensureTargetInsideRoot(target);
 
@@ -60,50 +41,17 @@ public class LocalFileStorageService implements StorageService {
             );
         }
 
-        return new StoredFile(
-            originalFilename,
-            storedFilename,
-            storageKey,
-            publicPath() + "/" + storageKey,
-            contentType,
-            file.getSize()
-        );
+        return image.stored(storageKey, publicPath() + "/" + storageKey);
     }
 
-    private void validateFile(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            throw BlogException.badRequest("请选择要上传的图片");
+    @Override
+    public boolean isReady() {
+        try {
+            Files.createDirectories(rootDir());
+            return Files.isDirectory(rootDir()) && Files.isWritable(rootDir());
+        } catch (Exception ex) {
+            return false;
         }
-        if (file.getSize() > properties.getMaxImageSize().toBytes()) {
-            throw BlogException.badRequest("图片不能超过 5MB");
-        }
-    }
-
-    private void validateType(String contentType, String extension) {
-        Set<String> extensions = ALLOWED_CONTENT_TYPES.get(contentType);
-        if (extensions == null || !extensions.contains(extension)) {
-            throw BlogException.badRequest("仅支持 jpg、jpeg、png、webp 图片");
-        }
-    }
-
-    private String safeOriginalFilename(MultipartFile file) {
-        String original = file.getOriginalFilename();
-        if (original == null || original.isBlank()) {
-            return "image";
-        }
-        return Path.of(original).getFileName().toString();
-    }
-
-    private String normalizeContentType(String contentType) {
-        return contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
-    }
-
-    private String extensionOf(String filename) {
-        int dot = filename.lastIndexOf('.');
-        if (dot < 0 || dot == filename.length() - 1) {
-            throw BlogException.badRequest("图片文件需要包含扩展名");
-        }
-        return filename.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
     private Path rootDir() {

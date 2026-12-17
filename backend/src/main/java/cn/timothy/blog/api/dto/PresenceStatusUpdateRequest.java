@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record PresenceStatusUpdateRequest(
-    @Valid @Size(max = 8) List<PresenceActivityRequest> activities
+    @Valid @Size(max = 8) List<PresenceActivityRequest> activities,
+    Boolean shareMusic
 ) {
 }

@@ -2,7 +2,6 @@ package cn.timothy.blog.api.dto;
 
 import cn.timothy.blog.domain.PostStatus;
 import java.time.LocalDateTime;
-import java.util.List;
 
 public record PostSummaryResponse(
     Long id,
@@ -14,7 +13,6 @@ public record PostSummaryResponse(
     LocalDateTime publishedAt,
     LocalDateTime createdAt,
     LocalDateTime updatedAt,
-    CategoryResponse category,
-    List<TagResponse> tags
+    CategoryResponse category
 ) {
 }

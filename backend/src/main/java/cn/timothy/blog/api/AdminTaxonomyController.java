@@ -2,8 +2,6 @@ package cn.timothy.blog.api;
 
 import cn.timothy.blog.api.dto.CategoryRequest;
 import cn.timothy.blog.api.dto.CategoryResponse;
-import cn.timothy.blog.api.dto.TagRequest;
-import cn.timothy.blog.api.dto.TagResponse;
 import cn.timothy.blog.service.BlogAdminService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -44,25 +42,5 @@ public class AdminTaxonomyController {
     @DeleteMapping("/categories/{id}")
     void deleteCategory(@PathVariable Long id) {
         adminService.deleteCategory(id);
-    }
-
-    @GetMapping("/tags")
-    List<TagResponse> tags() {
-        return adminService.listTags();
-    }
-
-    @PostMapping("/tags")
-    TagResponse createTag(@Valid @RequestBody TagRequest request) {
-        return adminService.createTag(request);
-    }
-
-    @PutMapping("/tags/{id}")
-    TagResponse updateTag(@PathVariable Long id, @Valid @RequestBody TagRequest request) {
-        return adminService.updateTag(id, request);
-    }
-
-    @DeleteMapping("/tags/{id}")
-    void deleteTag(@PathVariable Long id) {
-        adminService.deleteTag(id);
     }
 }

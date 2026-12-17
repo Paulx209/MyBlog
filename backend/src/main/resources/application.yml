@@ -42,19 +42,22 @@ blog:
     password: ${BLOG_ADMIN_PASSWORD:admin123}
     display-name: ${BLOG_ADMIN_DISPLAY_NAME:Sonicge}
   site:
-    default-site-name: ${BLOG_SITE_NAME:/home/etge}
+    default-site-name: ${BLOG_SITE_NAME:sonicge}
     default-display-name: ${BLOG_AUTHOR_DISPLAY_NAME:Sonicge}
     site-url: ${BLOG_SITE_URL:http://localhost:5173}
     default-share-image: ${BLOG_SITE_DEFAULT_SHARE_IMAGE:}
-  github:
-    token: ${BLOG_GITHUB_TOKEN:}
-    cache-minutes: ${BLOG_GITHUB_CACHE_MINUTES:30}
-    timeout-seconds: ${BLOG_GITHUB_TIMEOUT_SECONDS:6}
-    max-repositories: ${BLOG_GITHUB_MAX_REPOSITORIES:20}
   uploads:
+    provider: ${BLOG_UPLOAD_PROVIDER:local}
     root-dir: ${BLOG_UPLOAD_ROOT_DIR:../data/uploads}
     public-path: ${BLOG_UPLOAD_PUBLIC_PATH:/uploads}
     max-image-size: ${BLOG_UPLOAD_MAX_IMAGE_SIZE:5MB}
+  bos:
+    endpoint: ${BLOG_BOS_ENDPOINT:https://bj.bcebos.com}
+    bucket: ${BLOG_BOS_BUCKET:}
+    public-base-url: ${BLOG_BOS_PUBLIC_BASE_URL:}
+    key-prefix: ${BLOG_BOS_KEY_PREFIX:blog-images}
+  feishu:
+    enabled: ${BLOG_FEISHU_ENABLED:false}
   presence:
     offline-threshold-minutes: ${BLOG_PRESENCE_OFFLINE_THRESHOLD_MINUTES:3}
     viewer-window-minutes: ${BLOG_PRESENCE_VIEWER_WINDOW_MINUTES:5}
@@ -62,7 +65,7 @@ blog:
     report-token: ${BLOG_PRESENCE_REPORT_TOKEN:}
   analytics:
     read-dedupe-window-minutes: ${BLOG_ANALYTICS_READ_DEDUPE_WINDOW_MINUTES:30}
-    duplicate-retention-days: ${BLOG_ANALYTICS_DUPLICATE_RETENTION_DAYS:7}
+    event-retention-days: ${BLOG_ANALYTICS_EVENT_RETENTION_DAYS:90}
     cleanup-cron: ${BLOG_ANALYTICS_CLEANUP_CRON:0 15 3 * * *}
   comments:
     rate-limit-minutes: ${BLOG_COMMENT_RATE_LIMIT_MINUTES:10}

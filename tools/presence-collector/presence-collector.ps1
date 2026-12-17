@@ -8,8 +8,14 @@ param(
     [switch]$Once,
     [switch]$DryRun,
     [switch]$IgnoreActivityState,
+    [switch]$ShareMusic,
+    [int]$SupervisorId,
+    [ValidatePattern('^[a-zA-Z0-9_-]+$')]
+    [string]$Instance = "SonicgeBlog",
     [string]$RulesPath = (Join-Path $PSScriptRoot "presence-rules.json")
 )
+
+. (Join-Path $PSScriptRoot 'desktop.ps1')
 
 Add-Type @"
 using System;
@@ -137,7 +143,10 @@ function Get-ForegroundActivity {
 }
 
 function Get-AuthorActivityState {
-    if ([DesktopPresence]::IsWorkstationLocked()) {
+    $foregroundId = 0
+    [void][DesktopPresence]::GetWindowThreadProcessId([DesktopPresence]::GetForegroundWindow(), [ref]$foregroundId)
+    $foreground = Get-Process -Id $foregroundId -ErrorAction SilentlyContinue
+    if ($foreground.ProcessName -in @("LockApp", "LogonUI") -or [DesktopPresence]::IsWorkstationLocked()) {
         return "locked"
     }
 
@@ -217,13 +226,14 @@ function Get-MusicActivity {
 
         $title = ([string]$properties.Title).Trim()
         $artist = ([string]$properties.Artist).Trim()
-        if ($title -and $artist) {
-            return @{ type = $musicType; detail = "$title - $artist" }
-        }
+        $track = @{ type = $musicType }
         if ($title) {
-            return @{ type = $musicType; detail = $title }
+            $detail = if ($artist) { "$title - $artist" } else { $title }
+            $track.detail = $detail.Substring(0, [Math]::Min($detail.Length, 160))
+            $art = Get-TrackArtwork -Thumbnail $properties.Thumbnail
+            if ($art) { $track.artwork = $art }
         }
-        return @{ type = $musicType }
+        return $track
     } catch {
         return $null
     }
@@ -236,9 +246,9 @@ function Get-PresenceActivities {
         $activities += $foreground
     }
 
-    $music = Get-MusicActivity
-    if ($null -ne $music) {
-        $activities += $music
+    if ($publishMusic) {
+        $music = Get-MusicActivity
+        if ($null -ne $music) { $activities += $music }
     }
 
     return $activities
@@ -250,59 +260,75 @@ if ([string]::IsNullOrWhiteSpace($Token)) {
 
 $script:PresenceRules = Import-PresenceRules -Path $RulesPath
 
-$stateDirectory = Join-Path $env:LOCALAPPDATA "SonicgeBlog"
+$stateDirectory = Join-Path $env:LOCALAPPDATA $Instance
 $stopFile = Join-Path $stateDirectory "presence-collector.stop"
 New-Item -ItemType Directory -Path $stateDirectory -Force | Out-Null
 
 $createdNew = $false
-$mutex = [System.Threading.Mutex]::new($true, "Local\SonicgeBlogPresenceCollector", [ref]$createdNew)
+$mutex = [System.Threading.Mutex]::new($true, "Local\$($Instance)PresenceCollector", [ref]$createdNew)
 if (-not $createdNew) {
     $mutex.Dispose()
     Write-Host "presence collector is already running"
     return
 }
 
-if (Test-Path -LiteralPath $stopFile) {
+if (-not $SupervisorId -and (Test-Path -LiteralPath $stopFile)) {
     Remove-Item -LiteralPath $stopFile -Force
 }
 
+$musicFile = Join-Path $stateDirectory 'share-music.enabled'
+$headers = @{ 'X-Presence-Token' = $Token }
+$nextSample = [datetime]::MinValue
+$nextPoll = [datetime]::MinValue
+$cursor = 0L
+$retry = 5
 try {
     do {
-        if (Test-Path -LiteralPath $stopFile) {
-            Write-Host "presence collector stopped"
-            break
-        }
-
-        $activityState = Get-AuthorActivityState
-        $shouldReport = $IgnoreActivityState -or $activityState -eq "active"
-        $payload = @{
-            activities = @(Get-PresenceActivities)
-        }
-
-        if ($DryRun) {
-            @{
-                activityState = $activityState
-                wouldReport = $shouldReport
-                payload = $payload
-            } | ConvertTo-Json -Depth 5
-        } elseif ($shouldReport) {
-            try {
-                $body = $payload | ConvertTo-Json -Depth 4
-                $headers = @{ "X-Presence-Token" = $Token }
-                Invoke-RestMethod -Method Post -Uri $Endpoint -Headers $headers -ContentType "application/json; charset=utf-8" -Body $body | Out-Null
-                Write-Host "$(Get-Date -Format 'HH:mm:ss') presence reported"
-            } catch {
-                Write-Warning "presence report failed: $($_.Exception.Message)"
+        if ((Test-Path -LiteralPath $stopFile) -or
+            ($SupervisorId -and -not (Get-Process -Id $SupervisorId -ErrorAction SilentlyContinue))) { break }
+        $now = Get-Date
+        $publishMusic = $ShareMusic.IsPresent -or (Test-Path -LiteralPath $musicFile)
+        if ($now -ge $nextSample -or $lastSetting -ne $publishMusic) {
+            $lastSetting = $publishMusic
+            $nextSample = $now.AddSeconds($IntervalSeconds)
+            $activityState = Get-AuthorActivityState
+            $shouldReport = $IgnoreActivityState -or $activityState -eq "active"
+            if ($DryRun -or $shouldReport) {
+                $payload = @{ activities = @(Get-PresenceActivities); shareMusic = $publishMusic }
+                if ($DryRun) {
+                    @{ activityState = $activityState; wouldReport = $shouldReport; payload = $payload } | ConvertTo-Json -Depth 5
+                } else {
+                    try {
+                        $body = [Text.Encoding]::UTF8.GetBytes(($payload | ConvertTo-Json -Depth 4 -Compress))
+                        Invoke-RestMethod -Method Post -Uri $Endpoint -Headers $headers -ContentType "application/json; charset=utf-8" -Body $body -TimeoutSec 8 -ErrorAction Stop | Out-Null
+                        Write-Host "$(Get-Date -Format s) presence reported"
+                        $retry = 5
+                    } catch {
+                        Write-Warning "$(Get-Date -Format s) report failed; retry in $retry seconds ($($_.Exception.GetType().Name))"
+                        $nextSample = (Get-Date).AddSeconds($retry)
+                        $retry = [Math]::Min(30, $retry * 2)
+                    }
+                }
+            } else {
+                Write-Host "$(Get-Date -Format s) presence paused ($activityState)"
             }
-        } else {
-            Write-Host "$(Get-Date -Format 'HH:mm:ss') presence paused ($activityState)"
         }
-
-        if ($Once) {
-            break
+        if (-not $DryRun -and -not $Once -and $now -ge $nextPoll) {
+            try {
+                $cursor = Receive-BlogWaves -Endpoint $Endpoint -Headers $headers -Cursor $cursor
+                $nextPoll = (Get-Date).AddSeconds(15)
+            } catch {
+                # A server still running the previous card has no waves endpoint.
+                if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) {
+                    $nextPoll = (Get-Date).AddHours(1)
+                } else {
+                    Write-Warning "$(Get-Date -Format s) wave poll failed ($($_.Exception.GetType().Name))"
+                    $nextPoll = (Get-Date).AddSeconds(60)
+                }
+            }
         }
-
-        Start-Sleep -Seconds $IntervalSeconds
+        if ($Once) { break }
+        Start-Sleep -Seconds 2
     } while ($true)
 } finally {
     $mutex.ReleaseMutex()

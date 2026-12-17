@@ -10,13 +10,13 @@ import org.springframework.data.repository.query.Param;
 
 public interface SeriesChapterRepository extends JpaRepository<SeriesChapter, Long> {
 
-    @EntityGraph(attributePaths = {"series", "post", "post.category", "post.tags"})
+    @EntityGraph(attributePaths = {"series", "post", "post.category"})
     List<SeriesChapter> findBySeriesIdOrderBySortOrderAscIdAsc(Long seriesId);
 
-    @EntityGraph(attributePaths = {"series", "post", "post.category", "post.tags"})
+    @EntityGraph(attributePaths = {"series", "post", "post.category"})
     Optional<SeriesChapter> findByPostId(Long postId);
 
-    @EntityGraph(attributePaths = {"series", "post", "post.category", "post.tags"})
+    @EntityGraph(attributePaths = {"series", "post", "post.category"})
     Optional<SeriesChapter> findBySeriesIdAndPostId(Long seriesId, Long postId);
 
     boolean existsByPostId(Long postId);

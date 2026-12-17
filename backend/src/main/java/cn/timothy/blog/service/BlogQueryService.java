@@ -5,13 +5,11 @@ import cn.timothy.blog.api.dto.CategoryResponse;
 import cn.timothy.blog.api.dto.PostDetailResponse;
 import cn.timothy.blog.api.dto.PostSummaryResponse;
 import cn.timothy.blog.api.dto.SiteProfileResponse;
-import cn.timothy.blog.api.dto.TagResponse;
 import cn.timothy.blog.domain.Post;
 import cn.timothy.blog.domain.PostStatus;
 import cn.timothy.blog.repository.CategoryRepository;
 import cn.timothy.blog.repository.PostRepository;
 import cn.timothy.blog.repository.SiteProfileRepository;
-import cn.timothy.blog.repository.TagRepository;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -27,7 +25,6 @@ public class BlogQueryService {
 
     private final PostRepository postRepository;
     private final CategoryRepository categoryRepository;
-    private final TagRepository tagRepository;
     private final SiteProfileRepository siteProfileRepository;
     private final BlogMapper mapper;
     private final SeriesQueryService seriesQueryService;
@@ -35,14 +32,12 @@ public class BlogQueryService {
     public BlogQueryService(
         PostRepository postRepository,
         CategoryRepository categoryRepository,
-        TagRepository tagRepository,
         SiteProfileRepository siteProfileRepository,
         BlogMapper mapper,
         SeriesQueryService seriesQueryService
     ) {
         this.postRepository = postRepository;
         this.categoryRepository = categoryRepository;
-        this.tagRepository = tagRepository;
         this.siteProfileRepository = siteProfileRepository;
         this.mapper = mapper;
         this.seriesQueryService = seriesQueryService;
@@ -57,7 +52,7 @@ public class BlogQueryService {
 
     @Transactional(readOnly = true)
     public PostDetailResponse getPublishedPost(String slug) {
-        Post post = postRepository.findWithCategoryAndTagsBySlug(slug)
+        Post post = postRepository.findWithCategoryBySlug(slug)
             .filter(candidate -> candidate.getStatus() == PostStatus.PUBLISHED)
             .orElseThrow(() -> BlogException.notFound("文章不存在或未发布"));
         return mapper.toPostDetail(post, seriesQueryService.contextForPublishedPost(post.getId()));
@@ -91,22 +86,6 @@ public class BlogQueryService {
         categoryRepository.findBySlug(slug)
             .orElseThrow(() -> BlogException.notFound("分类不存在"));
         return postRepository.findPublishedByCategorySlug(slug).stream()
-            .map(mapper::toPostSummary)
-            .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<TagResponse> tags() {
-        return tagRepository.findAllByOrderByNameAsc().stream()
-            .map(mapper::toTagResponse)
-            .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public List<PostSummaryResponse> postsByTag(String slug) {
-        tagRepository.findBySlug(slug)
-            .orElseThrow(() -> BlogException.notFound("标签不存在"));
-        return postRepository.findPublishedByTagSlug(slug).stream()
             .map(mapper::toPostSummary)
             .toList();
     }
@@ -160,7 +139,6 @@ public class BlogQueryService {
         if (
             containsKeyword(post.getSummary(), keyword)
                 || (post.getCategory() != null && containsKeyword(post.getCategory().getName(), keyword))
-                || post.getTags().stream().anyMatch(tag -> containsKeyword(tag.getName(), keyword))
         ) {
             return 1;
         }

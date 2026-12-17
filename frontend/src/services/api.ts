@@ -21,13 +21,6 @@ export interface CategoryResponse {
   postCount: number
 }
 
-export interface TagResponse {
-  id: number
-  name: string
-  slug: string
-  postCount: number
-}
-
 export interface PostSummaryResponse {
   id: number
   title: string
@@ -39,7 +32,6 @@ export interface PostSummaryResponse {
   createdAt?: string | null
   updatedAt?: string | null
   category?: CategoryResponse | null
-  tags: TagResponse[]
 }
 
 export interface PostDetailResponse extends PostSummaryResponse {
@@ -77,7 +69,6 @@ export interface SeriesSummaryResponse {
   coverUrl?: string | null
   progressStatus: SeriesProgressStatus
   chapterCount: number
-  chapterSlugs: string[]
   updatedAt?: string | null
 }
 
@@ -139,7 +130,6 @@ export interface PostRequest {
   status: PostStatus
   commentsEnabled: boolean
   categoryId?: number | null
-  tagIds: number[]
 }
 
 export interface CategoryRequest {
@@ -147,11 +137,6 @@ export interface CategoryRequest {
   slug: string
   icon?: string
   description?: string
-}
-
-export interface TagRequest {
-  name: string
-  slug: string
 }
 
 export interface SiteProfileResponse {
@@ -170,39 +155,19 @@ export interface SiteProfileResponse {
   rssUrl?: string | null
 }
 
-export interface GitHubProfileResponse {
-  login: string
-  htmlUrl: string
-  avatarUrl: string
-  bio?: string | null
-  publicRepositoryCount: number
-  followerCount: number
-}
-
-export interface GitHubRepositoryResponse {
-  id: number
-  name: string
-  fullName: string
-  htmlUrl: string
-  description?: string | null
-  homepage?: string | null
-  language?: string | null
-  stars: number
-  forks: number
-  topics: string[]
-  pushedAt?: string | null
-}
-
-export interface GitHubProjectCollectionResponse {
-  profile: GitHubProfileResponse
-  repositories: GitHubRepositoryResponse[]
-}
-
 export interface PresenceActivityResponse {
   type: string
   label: string
   detail?: string | null
   music: boolean
+  durationMinutes?: number
+  artwork?: string | null
+}
+
+export type ActivityCategory = 'code' | 'browse' | 'chat' | 'other'
+export interface ActivityDay {
+  date: string
+  spans: { start: number, end: number, category: ActivityCategory }[]
 }
 
 export interface PresenceStatusResponse {
@@ -473,9 +438,18 @@ async function fetchWithDiagnostics(path: string, init: RequestInit, options: Re
   }
 }
 
+// 后端对未认证的管理端请求返回 403（默认 entry point），CSRF token 失效同样是 403；
+// 管理端只有单一 ADMIN 角色，不存在真实的越权 403，因此都按会话失效处理以便重新登录。
+function isExpiredSession(path: string, status: number) {
+  if (status === 401) {
+    return true
+  }
+  return status === 403 && (path.startsWith('/api/admin/') || path.startsWith('/api/auth/'))
+}
+
 function notifySessionExpired(path: string, response: Response) {
   if (
-    response.status === 401
+    isExpiredSession(path, response.status)
     && path !== '/api/auth/login'
     && typeof window !== 'undefined'
   ) {
@@ -634,20 +608,28 @@ export const api = {
   publicCategoryPosts(slug: string) {
     return request<PostSummaryResponse[]>(`/api/categories/${slug}/posts`)
   },
-  publicTags() {
-    return sharedPublicRequest<TagResponse[]>('/api/tags')
-  },
-  publicTagPosts(slug: string) {
-    return request<PostSummaryResponse[]>(`/api/tags/${slug}/posts`)
-  },
   publicSearch(query: string) {
     return request<PostSummaryResponse[]>(`/api/search?q=${encodeURIComponent(query)}`)
   },
   publicSiteProfile() {
     return sharedPublicRequest<SiteProfileResponse>('/api/site-profile')
   },
-  publicGitHubProjects() {
-    return sharedPublicRequest<GitHubProjectCollectionResponse>('/api/github-projects')
+  async beijingWeather(signal: AbortSignal) {
+    // Fixed city coordinates only. Never use the visitor's location or send site credentials.
+    const response = await fetchWithDiagnostics(
+      'https://api.open-meteo.com/v1/forecast?latitude=39.90&longitude=116.40&current=temperature_2m,weather_code,is_day',
+      { signal, credentials: 'omit', referrerPolicy: 'no-referrer' },
+      { timeoutMs: 5000 },
+    )
+    if (!response.ok) return null
+    const data: unknown = await response.json()
+    if (!data || typeof data !== 'object' || !('current' in data)) return null
+    const current = data.current
+    if (!current || typeof current !== 'object'
+      || !('temperature_2m' in current) || typeof current.temperature_2m !== 'number' || !Number.isFinite(current.temperature_2m)
+      || !('weather_code' in current) || typeof current.weather_code !== 'number' || !Number.isInteger(current.weather_code)
+      || !('is_day' in current) || (current.is_day !== 0 && current.is_day !== 1)) return null
+    return { degrees: Math.round(current.temperature_2m), code: current.weather_code, day: current.is_day === 1 }
   },
   publicPresence() {
     return sharedPublicRequest<PresenceStatusResponse>('/api/presence')
@@ -661,6 +643,12 @@ export const api = {
       body: jsonBody(body),
       signal,
     })
+  },
+  wave(visitorId: string) {
+    return request<void>('/api/presence/wave', { method: 'POST', body: jsonBody({ visitorId }) })
+  },
+  activityDay(daysAgo: number) {
+    return sharedPublicRequest<ActivityDay>('/api/presence/day?daysAgo=' + daysAgo)
   },
   presenceViewerHeartbeat(visitorId: string) {
     return request<PresenceStatusResponse>('/api/presence/viewers', {
@@ -819,15 +807,6 @@ export const api = {
   },
   createCategory(body: CategoryRequest) {
     return request<CategoryResponse>('/api/admin/categories', {
-      method: 'POST',
-      body: jsonBody(body),
-    })
-  },
-  tags() {
-    return request<TagResponse[]>('/api/admin/tags')
-  },
-  createTag(body: TagRequest) {
-    return request<TagResponse>('/api/admin/tags', {
       method: 'POST',
       body: jsonBody(body),
     })

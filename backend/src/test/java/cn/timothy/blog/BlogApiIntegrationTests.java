@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 import cn.timothy.blog.config.BlogCommentProperties;
 import cn.timothy.blog.config.BlogSiteProperties;
+import cn.timothy.blog.service.ReadEventService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,6 +37,9 @@ class BlogApiIntegrationTests {
 
     private static final String PRESENCE_REPORT_TOKEN_HEADER = "X-Presence-Token";
     private static final String PRESENCE_REPORT_TOKEN = "test-presence-token";
+    private static final byte[] JPEG_IMAGE = new byte[] {
+        (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10
+    };
 
     @Autowired
     private MockMvc mockMvc;
@@ -48,6 +53,12 @@ class BlogApiIntegrationTests {
     @Autowired
     private BlogSiteProperties siteProperties;
 
+    @Autowired
+    private ReadEventService readEventService;
+
+    @Autowired
+    private RequestMappingHandlerMapping requestMappingHandlerMapping;
+
     @Test
     void healthChecksDatabaseAndUploadStorage() throws Exception {
         mockMvc.perform(get("/api/health"))
@@ -55,6 +66,15 @@ class BlogApiIntegrationTests {
             .andExpect(jsonPath("$.status").value("ok"))
             .andExpect(jsonPath("$.checks.database").value("up"))
             .andExpect(jsonPath("$.checks.storage").value("up"));
+    }
+
+    @Test
+    void externalFeishuImportHasNoHandlersByDefault() {
+        List<String> registeredPaths = requestMappingHandlerMapping.getHandlerMethods().keySet().stream()
+            .flatMap(mapping -> mapping.getPatternValues().stream())
+            .toList();
+        org.assertj.core.api.Assertions.assertThat(registeredPaths)
+            .doesNotContain("/api/admin/import/feishu/preview", "/api/admin/import/feishu/confirm");
     }
 
     @BeforeEach
@@ -69,20 +89,14 @@ class BlogApiIntegrationTests {
             )
             """);
         jdbcTemplate.update("delete from series where slug like 'integration-series-%'");
-        jdbcTemplate.update("""
-            delete from post_tags
-            where post_id in (
-                select id from posts where slug like 'integration-post-%' or slug = 'anonymous-post'
-            )
-            """);
         jdbcTemplate.update("delete from post_read_events");
         jdbcTemplate.update("delete from activity_logs");
         jdbcTemplate.update("delete from comments where parent_id is not null");
         jdbcTemplate.update("delete from comments");
         jdbcTemplate.update("delete from posts where slug like 'integration-post-%' or slug = 'anonymous-post'");
-        jdbcTemplate.update("delete from tags where slug like 'integration-tag-%'");
         jdbcTemplate.update("delete from categories where slug like 'integration-category-%'");
         jdbcTemplate.update("delete from uploaded_files where original_filename like 'integration-%'");
+        jdbcTemplate.update("delete from presence_minutes");
         jdbcTemplate.update("delete from presence_activities");
         jdbcTemplate.update("delete from presence_status_snapshot");
         jdbcTemplate.update("delete from presence_viewer_heartbeats");
@@ -104,6 +118,21 @@ class BlogApiIntegrationTests {
                     }
                     """))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void removedTagRoutesHaveNoHandlers() {
+        List<String> registeredPaths = requestMappingHandlerMapping.getHandlerMethods().keySet().stream()
+            .flatMap(mapping -> mapping.getPatternValues().stream())
+            .toList();
+
+        org.assertj.core.api.Assertions.assertThat(registeredPaths)
+            .doesNotContain(
+                "/api/tags",
+                "/api/tags/{slug}/posts",
+                "/api/admin/tags",
+                "/api/admin/tags/{id}"
+            );
     }
 
     @Test
@@ -168,6 +197,7 @@ class BlogApiIntegrationTests {
                     """.formatted(slug)))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("DRAFT"))
+            .andExpect(jsonPath("$.tags").doesNotExist())
             .andReturn();
 
         mockMvc.perform(get("/api/posts/" + slug))
@@ -186,6 +216,7 @@ class BlogApiIntegrationTests {
         mockMvc.perform(get("/api/posts/" + slug))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.slug").value(slug))
+            .andExpect(jsonPath("$.tags").doesNotExist())
             .andExpect(jsonPath("$.contentMarkdown").value("# 标题\n\n正文内容"));
     }
 
@@ -203,8 +234,7 @@ class BlogApiIntegrationTests {
             "公开章节摘要",
             "公开正文",
             "PUBLISHED",
-            null,
-            List.of()
+            null
         );
         long draftId = createPost(
             session,
@@ -213,8 +243,7 @@ class BlogApiIntegrationTests {
             "草稿章节摘要",
             "草稿正文",
             "DRAFT",
-            null,
-            List.of()
+            null
         );
         long seriesId = createSeries(session, seriesSlug, "生命周期专栏");
 
@@ -281,9 +310,9 @@ class BlogApiIntegrationTests {
         String firstSlug = "integration-post-series-first-" + suffix;
         String hiddenSlug = "integration-post-series-hidden-" + suffix;
         String lastSlug = "integration-post-series-last-" + suffix;
-        long firstId = createPost(session, firstSlug, "第一章", "摘要", "正文", "PUBLISHED", null, List.of());
-        long hiddenId = createPost(session, hiddenSlug, "草稿章", "摘要", "正文", "DRAFT", null, List.of());
-        long lastId = createPost(session, lastSlug, "第二章", "摘要", "正文", "PUBLISHED", null, List.of());
+        long firstId = createPost(session, firstSlug, "第一章", "摘要", "正文", "PUBLISHED", null);
+        long hiddenId = createPost(session, hiddenSlug, "草稿章", "摘要", "正文", "DRAFT", null);
+        long lastId = createPost(session, lastSlug, "第二章", "摘要", "正文", "PUBLISHED", null);
         long seriesId = createSeries(session, "integration-series-navigation-" + suffix, "导航专栏");
         addSeriesChapter(session, seriesId, firstId);
         addSeriesChapter(session, seriesId, hiddenId);
@@ -325,8 +354,7 @@ class BlogApiIntegrationTests {
             "摘要",
             "正文",
             "DRAFT",
-            null,
-            List.of()
+            null
         );
         long seriesId = createSeries(session, "integration-series-only-draft-" + suffix, "仅草稿专栏");
         addSeriesChapter(session, seriesId, draftId);
@@ -348,25 +376,26 @@ class BlogApiIntegrationTests {
     }
 
     @Test
-    void publicSearchFindsPublishedPostsByContentTaxonomyAndTitleRank() throws Exception {
+    void publicSearchFindsPublishedPostsByContentCategoryAndTitleRank() throws Exception {
         MockHttpSession session = loginAdmin();
         String suffix = String.valueOf(System.currentTimeMillis());
         long categoryId = createCategory(session, "Needle Category " + suffix, "integration-category-" + suffix);
-        long tagId = createTag(session, "Needle Tag " + suffix, "integration-tag-" + suffix);
         String titleSlug = "integration-post-search-title-" + suffix;
-        String taxonomySlug = "integration-post-search-taxonomy-" + suffix;
+        String categorySlug = "integration-post-search-category-" + suffix;
         String bodySlug = "integration-post-search-body-" + suffix;
         String draftSlug = "integration-post-search-draft-" + suffix;
 
-        createPost(session, titleSlug, "Needle title match", "General summary", "Body without the search term", "PUBLISHED", null, List.of());
-        createPost(session, taxonomySlug, "Taxonomy result", "General summary", "Body without the search term", "PUBLISHED", categoryId, List.of(tagId));
-        createPost(session, bodySlug, "Body result", "General summary", "Markdown body contains needle once", "PUBLISHED", null, List.of());
-        createPost(session, draftSlug, "Needle draft", "This draft must stay private", "Needle should not leak from draft content", "DRAFT", null, List.of());
+        createPost(session, titleSlug, "Needle title match", "General summary", "Body without the search term", "PUBLISHED", null);
+        createPost(session, categorySlug, "Category result", "General summary", "Body without the search term", "PUBLISHED", categoryId);
+        createPost(session, bodySlug, "Body result", "General summary", "Markdown body contains needle once", "PUBLISHED", null);
+        createPost(session, draftSlug, "Needle draft", "This draft must stay private", "Needle should not leak from draft content", "DRAFT", null);
 
         mockMvc.perform(get("/api/search").param("q", "  nEeDlE  "))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$[0].slug").value(titleSlug))
-            .andExpect(jsonPath("$[1].slug").value(taxonomySlug))
+            .andExpect(jsonPath("$[1].slug").value(categorySlug))
+            .andExpect(jsonPath("$[1].category.id").value(categoryId))
+            .andExpect(jsonPath("$[1].tags").doesNotExist())
             .andExpect(jsonPath("$[2].slug").value(bodySlug))
             .andExpect(jsonPath("$[*].slug").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(draftSlug))));
     }
@@ -379,12 +408,39 @@ class BlogApiIntegrationTests {
     }
 
     @Test
+    void deletingCategoryReferencedByDraftReturnsConflict() throws Exception {
+        MockHttpSession session = loginAdmin();
+        String suffix = String.valueOf(System.currentTimeMillis());
+        long categoryId = createCategory(
+            session,
+            "Referenced Category " + suffix,
+            "integration-category-referenced-" + suffix
+        );
+        createPost(
+            session,
+            "integration-post-category-draft-" + suffix,
+            "Draft referencing category",
+            "Summary",
+            "Body",
+            "DRAFT",
+            categoryId
+        );
+
+        mockMvc.perform(delete("/api/admin/categories/" + categoryId)
+                .session(session)
+                .with(csrf()))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CONFLICT"))
+            .andExpect(jsonPath("$.message").value("该分类仍被文章引用，不能删除"));
+    }
+
+    @Test
     void uploadImageRequiresAuthentication() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
             "file",
             "integration-cover.jpg",
             "image/jpeg",
-            new byte[] {1, 2, 3}
+            JPEG_IMAGE
         );
 
         mockMvc.perform(multipart("/api/admin/uploads/images").file(file).with(csrf()))
@@ -398,7 +454,7 @@ class BlogApiIntegrationTests {
             "file",
             "integration-cover.jpg",
             "image/jpeg",
-            new byte[] {1, 2, 3}
+            JPEG_IMAGE
         );
 
         MvcResult uploaded = mockMvc.perform(multipart("/api/admin/uploads/images")
@@ -409,7 +465,7 @@ class BlogApiIntegrationTests {
             .andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.startsWith("/uploads/")))
             .andExpect(jsonPath("$.originalFilename").value("integration-cover.jpg"))
             .andExpect(jsonPath("$.contentType").value("image/jpeg"))
-            .andExpect(jsonPath("$.size").value(3))
+            .andExpect(jsonPath("$.size").value(JPEG_IMAGE.length))
             .andReturn();
 
         String publicUrl = com.jayway.jsonpath.JsonPath
@@ -417,7 +473,10 @@ class BlogApiIntegrationTests {
 
         mockMvc.perform(get(publicUrl))
             .andExpect(status().isOk())
-            .andExpect(content().bytes(new byte[] {1, 2, 3}));
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("X-Content-Type-Options", "nosniff"))
+            .andExpect(content().contentType("image/jpeg"))
+            .andExpect(content().bytes(JPEG_IMAGE));
     }
 
     @Test
@@ -435,7 +494,7 @@ class BlogApiIntegrationTests {
                 .session(session)
                 .with(csrf()))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.message").value("仅支持 jpg、jpeg、png、webp 图片"));
+            .andExpect(jsonPath("$.message").value("仅支持 jpg、jpeg、png、gif、webp 图片"));
     }
 
     @Test
@@ -579,6 +638,71 @@ class BlogApiIntegrationTests {
     }
 
     @Test
+    void musicOptInAndJournalPrivacy() throws Exception {
+        String payload = """
+            {"activities":[{"type":"IDEA","detail":"never-send-file-name"},{"type":"music","detail":"Test - Artist",
+              "artwork":"/9j/AA=="}],"shareMusic":true}
+            """;
+        mockMvc.perform(post("/api/presence").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.activities.length()").value(2))
+            .andExpect(jsonPath("$.activities[1].artwork").value("/9j/AA=="));
+        jdbcTemplate.update("update presence_status_snapshot set share_music = false");
+        mockMvc.perform(get("/api/presence")).andExpect(jsonPath("$.activities.length()").value(1));
+        jdbcTemplate.update("update presence_status_snapshot set share_music = true");
+        mockMvc.perform(get("/api/presence")).andExpect(jsonPath("$.activities.length()").value(2));
+        mockMvc.perform(post("/api/presence").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(payload.replace("true", "false")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.activities.length()").value(1));
+        mockMvc.perform(get("/api/presence/day")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.spans[0].category").value("code"))
+            .andExpect(jsonPath("$.spans[0].detail").doesNotExist());
+        mockMvc.perform(get("/api/presence/day?daysAgo=7")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void wavesRequireAcknowledgmentAndLimitVisitors() throws Exception {
+        String wave = """
+            {"visitorId":"card-visitor"}
+            """;
+        mockMvc.perform(post("/api/presence/wave").contentType(MediaType.APPLICATION_JSON).content(wave))
+            .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/presence/wave").contentType(MediaType.APPLICATION_JSON).content(wave))
+            .andExpect(status().isTooManyRequests());
+        mockMvc.perform(post("/api/presence/waves").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isUnauthorized());
+        String ack = mockMvc.perform(post("/api/presence/waves").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1))
+            .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(post("/api/presence/waves").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(ack))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
+    }
+
+    @Test
+    void presenceDurationFollowsContinuousHeartbeatsOnly() throws Exception {
+        reportActivity("IDEA", 0);
+        jdbcTemplate.update("update presence_activities set started_at = ?", LocalDateTime.now().minusMinutes(42));
+        reportActivity("IDEA", 42);
+        reportActivity("CHROME", 0);
+        jdbcTemplate.update("update presence_activities set started_at = ?", LocalDateTime.now().minusMinutes(42));
+        jdbcTemplate.update("update presence_status_snapshot set last_seen_at = ?", LocalDateTime.now().minusMinutes(5));
+        reportActivity("CHROME", 0);
+    }
+
+    private void reportActivity(String type, int minutes) throws Exception {
+        mockMvc.perform(post("/api/presence")
+                .header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"activities":[{"type":"%s"}]}
+                    """.formatted(type)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.activities[0].durationMinutes").value(minutes));
+    }
+
+    @Test
     void presenceBecomesOfflineAfterHeartbeatTimeout() throws Exception {
         mockMvc.perform(post("/api/presence")
                 .header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
@@ -621,7 +745,7 @@ class BlogApiIntegrationTests {
     void postCommentToggleDefaultsOffAndCanBeEnabled() throws Exception {
         MockHttpSession session = loginAdmin();
         String slug = "integration-post-comment-toggle-" + System.currentTimeMillis();
-        long postId = createPost(session, slug, "Toggle comments", "Summary", "Body", "PUBLISHED", null, List.of());
+        long postId = createPost(session, slug, "Toggle comments", "Summary", "Body", "PUBLISHED", null);
 
         mockMvc.perform(get("/api/posts/" + slug))
             .andExpect(status().isOk())
@@ -653,8 +777,7 @@ class BlogApiIntegrationTests {
                       "contentMarkdown": "Body",
                       "status": "PUBLISHED",
                       "commentsEnabled": true,
-                      "categoryId": null,
-                      "tagIds": []
+                      "categoryId": null
                     }
                     """.formatted(slug)))
             .andExpect(status().isOk())
@@ -670,7 +793,7 @@ class BlogApiIntegrationTests {
         commentProperties.getModeration().setMockVerdict("APPROVED");
         MockHttpSession session = loginAdmin();
         String slug = "integration-post-comments-" + System.currentTimeMillis();
-        createPost(session, slug, "Commented post", "Summary", "Body", "PUBLISHED", null, List.of(), true);
+        createPost(session, slug, "Commented post", "Summary", "Body", "PUBLISHED", null, true);
 
         MvcResult comment = mockMvc.perform(post("/api/posts/" + slug + "/comments")
                 .header("X-Forwarded-For", "192.168.12.23")
@@ -716,7 +839,7 @@ class BlogApiIntegrationTests {
     void commentModerationRejectsOrQueuesBeforePublicDisplay() throws Exception {
         MockHttpSession session = loginAdmin();
         String slug = "integration-post-moderation-" + System.currentTimeMillis();
-        createPost(session, slug, "Moderated post", "Summary", "Body", "PUBLISHED", null, List.of(), true);
+        createPost(session, slug, "Moderated post", "Summary", "Body", "PUBLISHED", null, true);
 
         commentProperties.getModeration().setMockVerdict("REJECTED");
         mockMvc.perform(post("/api/posts/" + slug + "/comments")
@@ -772,7 +895,7 @@ class BlogApiIntegrationTests {
         commentProperties.getModeration().setMockVerdict("REVIEW");
         MockHttpSession session = loginAdmin();
         String slug = "integration-post-admin-comments-" + System.currentTimeMillis();
-        createPost(session, slug, "Admin comments post", "Summary", "Body", "PUBLISHED", null, List.of(), true);
+        createPost(session, slug, "Admin comments post", "Summary", "Body", "PUBLISHED", null, true);
 
         mockMvc.perform(post("/api/posts/" + slug + "/comments")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -801,7 +924,7 @@ class BlogApiIntegrationTests {
         commentProperties.setMaxSubmissionsPerWindow(2);
         MockHttpSession session = loginAdmin();
         String slug = "integration-post-comment-limits-" + System.currentTimeMillis();
-        createPost(session, slug, "Comment limit post", "Summary", "Body", "PUBLISHED", null, List.of(), true);
+        createPost(session, slug, "Comment limit post", "Summary", "Body", "PUBLISHED", null, true);
 
         mockMvc.perform(post("/api/posts/" + slug + "/comments")
                 .header("X-Forwarded-For", "203.0.113.10")
@@ -862,13 +985,19 @@ class BlogApiIntegrationTests {
         MockHttpSession session = loginAdmin();
         String publishedSlug = "integration-post-seo-" + System.currentTimeMillis();
         String draftSlug = "integration-post-seo-draft-" + System.currentTimeMillis();
-        createPost(session, publishedSlug, "RSS visible post", "RSS summary", "Published body", "PUBLISHED", null, List.of());
-        createPost(session, draftSlug, "RSS hidden draft", "Draft summary", "Draft body", "DRAFT", null, List.of());
+        long categoryId = createCategory(
+            session,
+            "RSS Category " + publishedSlug,
+            "integration-category-rss-" + System.currentTimeMillis()
+        );
+        createPost(session, publishedSlug, "RSS visible post", "RSS summary", "Published body", "PUBLISHED", categoryId);
+        createPost(session, draftSlug, "RSS hidden draft", "Draft summary", "Draft body", "DRAFT", null);
 
         mockMvc.perform(get("/rss.xml"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("<rss version=\"2.0\">")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("RSS visible post")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("<category>RSS Category " + publishedSlug + "</category>")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/posts/" + publishedSlug)))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("RSS hidden draft"))))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Published body"))));
@@ -878,7 +1007,7 @@ class BlogApiIntegrationTests {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/series")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/explore")))
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/projects")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("https://blog.example.test/projects"))))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("https://blog.example.test/archive"))))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/posts/" + publishedSlug)))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(draftSlug))))
@@ -902,8 +1031,8 @@ class BlogApiIntegrationTests {
         MockHttpSession session = loginAdmin();
         String slug = "integration-post-dashboard-" + System.currentTimeMillis();
         String draftSlug = "integration-post-dashboard-draft-" + System.currentTimeMillis();
-        createPost(session, slug, "Dashboard readable post", "Summary", "Body", "PUBLISHED", null, List.of());
-        createPost(session, draftSlug, "Dashboard draft post", "Summary", "Draft body", "DRAFT", null, List.of());
+        createPost(session, slug, "Dashboard readable post", "Summary", "Body", "PUBLISHED", null);
+        createPost(session, draftSlug, "Dashboard draft post", "Summary", "Draft body", "DRAFT", null);
 
         mockMvc.perform(get("/api/posts/" + slug)
                 .header("X-Forwarded-For", "10.10.10.10")
@@ -929,6 +1058,12 @@ class BlogApiIntegrationTests {
         );
         org.assertj.core.api.Assertions.assertThat(rawEvents).isEqualTo(2);
         org.assertj.core.api.Assertions.assertThat(countedEvents).isEqualTo(2);
+        Long durableReadCount = jdbcTemplate.queryForObject(
+            "select read_count from posts where slug = ?",
+            Long.class,
+            slug
+        );
+        org.assertj.core.api.Assertions.assertThat(durableReadCount).isEqualTo(2L);
 
         mockMvc.perform(get("/api/admin/dashboard").session(session))
             .andExpect(status().isOk())
@@ -939,6 +1074,27 @@ class BlogApiIntegrationTests {
             .andExpect(jsonPath("$.hotPosts[0].slug").value(slug))
             .andExpect(jsonPath("$.hotPosts[0].readCount").value(2))
             .andExpect(jsonPath("$.activities[*].actionType").value(org.hamcrest.Matchers.hasItem("CREATE_POST")));
+
+        jdbcTemplate.update(
+            "update post_read_events set created_at = ? where post_id = (select id from posts where slug = ?)",
+            Timestamp.valueOf(LocalDateTime.now().minusDays(91)),
+            slug
+        );
+        readEventService.cleanupExpiredReadEvents();
+
+        Integer retainedEvents = jdbcTemplate.queryForObject("select count(*) from post_read_events", Integer.class);
+        Long retainedReadCount = jdbcTemplate.queryForObject(
+            "select read_count from posts where slug = ?",
+            Long.class,
+            slug
+        );
+        org.assertj.core.api.Assertions.assertThat(retainedEvents).isZero();
+        org.assertj.core.api.Assertions.assertThat(retainedReadCount).isEqualTo(2L);
+
+        mockMvc.perform(get("/api/admin/dashboard").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalReads").value(2))
+            .andExpect(jsonPath("$.hotPosts[0].readCount").value(2));
     }
 
     private MockHttpSession loginAdmin() throws Exception {
@@ -972,23 +1128,6 @@ class BlogApiIntegrationTests {
         return id.longValue();
     }
 
-    private long createTag(MockHttpSession session, String name, String slug) throws Exception {
-        MvcResult created = mockMvc.perform(post("/api/admin/tags")
-                .session(session)
-                .with(csrf())
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                    {
-                      "name": "%s",
-                      "slug": "%s"
-                    }
-                    """.formatted(name, slug)))
-            .andExpect(status().isOk())
-            .andReturn();
-        Integer id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");
-        return id.longValue();
-    }
-
     private long createPost(
         MockHttpSession session,
         String slug,
@@ -996,10 +1135,9 @@ class BlogApiIntegrationTests {
         String summary,
         String contentMarkdown,
         String status,
-        Long categoryId,
-        List<Long> tagIds
+        Long categoryId
     ) throws Exception {
-        return createPost(session, slug, title, summary, contentMarkdown, status, categoryId, tagIds, false);
+        return createPost(session, slug, title, summary, contentMarkdown, status, categoryId, false);
     }
 
     private long createPost(
@@ -1010,11 +1148,9 @@ class BlogApiIntegrationTests {
         String contentMarkdown,
         String status,
         Long categoryId,
-        List<Long> tagIds,
         boolean commentsEnabled
     ) throws Exception {
         String categoryJson = categoryId == null ? "null" : categoryId.toString();
-        String tagJson = tagIds == null ? "[]" : tagIds.toString();
         MvcResult created = mockMvc.perform(post("/api/admin/posts")
                 .session(session)
                 .with(csrf())
@@ -1027,10 +1163,9 @@ class BlogApiIntegrationTests {
                       "contentMarkdown": "%s",
                       "status": "%s",
                       "commentsEnabled": %s,
-                      "categoryId": %s,
-                      "tagIds": %s
+                      "categoryId": %s
                     }
-                    """.formatted(title, slug, summary, contentMarkdown, status, commentsEnabled, categoryJson, tagJson)))
+                    """.formatted(title, slug, summary, contentMarkdown, status, commentsEnabled, categoryJson)))
             .andExpect(status().isOk())
             .andReturn();
         Integer id = com.jayway.jsonpath.JsonPath.read(created.getResponse().getContentAsString(), "$.id");

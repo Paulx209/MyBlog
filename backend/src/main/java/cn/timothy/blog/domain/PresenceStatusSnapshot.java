@@ -23,6 +23,12 @@ public class PresenceStatusSnapshot {
     @Column(name = "updated_at", insertable = false, updatable = false)
     private LocalDateTime updatedAt;
 
+    @Column(name = "share_music", nullable = false)
+    private boolean shareMusic;
+
+    public boolean isShareMusic() { return shareMusic; }
+    public void setShareMusic(boolean shareMusic) { this.shareMusic = shareMusic; }
+
     @OneToMany(mappedBy = "snapshot", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<PresenceActivity> activities = new ArrayList<>();
 

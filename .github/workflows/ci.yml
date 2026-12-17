@@ -18,6 +18,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+      - name: Validate Nginx trust boundary
+        working-directory: .
+        shell: bash
+        run: |
+          if grep -Fq '$proxy_add_x_forwarded_for' deploy/nginx/my-blog.conf; then
+            echo 'Nginx must overwrite, not append, untrusted forwarding headers'
+            exit 1
+          fi
+          test "$(grep -Fc 'proxy_set_header X-Forwarded-For $remote_addr;' deploy/nginx/my-blog.conf)" -eq 5
+          grep -Fq 'try_files $uri $uri/ /index.html;' deploy/nginx/my-blog.conf
+          grep -Fq 'location ^~ /api/' deploy/nginx/my-blog.conf
+          grep -Fq 'location ^~ /uploads/' deploy/nginx/my-blog.conf
+          grep -Fq 'rss\.xml|sitemap\.xml|robots\.txt' deploy/nginx/my-blog.conf
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
@@ -26,6 +39,81 @@ jobs:
           cache: maven
       - name: Test with isolated H2
         run: mvn --batch-mode --no-transfer-progress -Plocal-h2 test
+
+  mysql-flyway:
+    name: MySQL 8 / Flyway
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: my_blog
+          MYSQL_USER: blog_ci
+          MYSQL_PASSWORD: ci-only-database-password-2026
+          MYSQL_ROOT_PASSWORD: ci-only-root-password-2026
+          TZ: Asia/Shanghai
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pci-only-root-password-2026 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/my_blog?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_USERNAME: blog_ci
+      SPRING_DATASOURCE_PASSWORD: ci-only-database-password-2026
+      BLOG_ADMIN_USERNAME: ci-admin
+      BLOG_ADMIN_PASSWORD: ci-only-admin-password-2026
+      BLOG_ADMIN_DISPLAY_NAME: CI Admin
+      BLOG_SITE_URL: https://blog.example.test
+      BLOG_SESSION_COOKIE_SECURE: "true"
+      BLOG_TRUST_FORWARDED_HEADERS: "true"
+      BLOG_UPLOAD_ROOT_DIR: target/ci-uploads
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Build application
+        run: mvn --batch-mode --no-transfer-progress -DskipTests package
+      - name: Start against MySQL and validate Flyway schema
+        shell: bash
+        run: |
+          java -Duser.timezone=Asia/Shanghai -jar target/my-blog-backend-0.1.0-SNAPSHOT.jar > target/mysql-startup.log 2>&1 &
+          app_pid=$!
+          cleanup() {
+            kill "$app_pid" 2>/dev/null || true
+            wait "$app_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          for attempt in $(seq 1 60); do
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              cat target/mysql-startup.log
+              exit 1
+            fi
+            if curl --silent --show-error --fail http://127.0.0.1:8080/api/health > /dev/null; then
+              grep -q "Successfully applied" target/mysql-startup.log
+              curl --silent --show-error --fail \
+                http://127.0.0.1:8080/api/posts/eventually-consistent-revisited \
+                > target/eventually-consistent-article.json
+              python3 -c "import json; d=json.load(open('target/eventually-consistent-article.json', encoding='utf-8')); c=d['contentMarkdown']; assert d['title']=='Eventually Consistent - Revisited'; assert d['slug']=='eventually-consistent-revisited'; assert d['category']['slug']=='distributed-systems'; assert d['commentsEnabled'] is False; assert d['publishedAt'].startswith('2026-08-18'); assert '全球规模' in d['summary']; assert '\n## ' in c; assert 'CAP 中的一致性' in c; assert 'ACID 中的一致性' in c; assert 'W + R > N' in c; assert 'https://www.allthingsdistributed.com/2008/12/eventually_consistent.html' in c"
+              exit 0
+            fi
+            sleep 1
+          done
+
+          cat target/mysql-startup.log
+          exit 1
 
   frontend:
     name: Frontend

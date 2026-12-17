@@ -3,7 +3,6 @@ package cn.timothy.blog.api.dto;
 import cn.timothy.blog.domain.PostStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import java.util.List;
 
 public record PostRequest(
     @NotBlank @Size(max = 180) String title,
@@ -13,7 +12,6 @@ public record PostRequest(
     @Size(max = 500) String coverUrl,
     PostStatus status,
     boolean commentsEnabled,
-    Long categoryId,
-    List<Long> tagIds
+    Long categoryId
 ) {
 }

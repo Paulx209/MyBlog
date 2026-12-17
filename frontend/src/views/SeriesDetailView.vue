@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, RefreshCw } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, BookOpen, RefreshCw } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
-import ReadingCup from '@/components/ReadingCup.vue'
-import { useReadingState } from '@/composables/useReadingState'
 import { DEFAULT_SITE_PROFILE } from '@/config/site'
-import { api, ApiError, type SeriesChapterResponse, type SeriesDetailResponse } from '@/services/api'
+import { api, ApiError, type SeriesDetailResponse } from '@/services/api'
 import { formatFullDate, postDate } from '@/services/format'
 import { setPageMeta } from '@/services/seo'
 
@@ -17,50 +15,10 @@ const missing = ref(false)
 const errorMessage = ref('')
 let loadRequestId = 0
 let loadController: AbortController | null = null
-const { allReadingStates, isRead, progressFor } = useReadingState()
-
-const readCount = computed(() => series.value?.chapters.filter((chapter) => isRead(chapter.post.slug)).length || 0)
-const overallProgress = computed(() => {
-  const chapters = series.value?.chapters || []
-  if (chapters.length === 0) {
-    return 0
-  }
-  return Math.round(chapters.reduce((sum, chapter) => sum + progressFor(chapter.post.slug), 0) / chapters.length)
-})
-const continueChapter = computed(() => {
-  const chapters = series.value?.chapters || []
-  const started = chapters
-    .filter((chapter) => {
-      const state = allReadingStates.value[chapter.post.slug]
-      return state && state.progress > 0 && !state.read
-    })
-    .sort((left, right) => {
-      const leftTime = Date.parse(allReadingStates.value[left.post.slug]?.updatedAt || '') || 0
-      const rightTime = Date.parse(allReadingStates.value[right.post.slug]?.updatedAt || '') || 0
-      return rightTime - leftTime
-    })
-  return started[0] || chapters.find((chapter) => !isRead(chapter.post.slug)) || chapters[0] || null
-})
-const continueLabel = computed(() => {
-  if (overallProgress.value >= 100) {
-    return '重新阅读'
-  }
-  return overallProgress.value > 0 ? '继续阅读' : '开始阅读'
-})
+const firstChapter = computed(() => series.value?.chapters[0] || null)
 
 function statusLabel() {
   return series.value?.progressStatus === 'COMPLETED' ? '已完结' : '连载中'
-}
-
-function chapterState(chapter: SeriesChapterResponse) {
-  const progress = progressFor(chapter.post.slug)
-  if (isRead(chapter.post.slug)) {
-    return '已读'
-  }
-  if (progress > 0) {
-    return `读到 ${progress}%`
-  }
-  return '未开始'
 }
 
 async function loadSeries() {
@@ -143,23 +101,15 @@ onBeforeUnmount(() => {
           <p v-if="series.description">{{ series.description }}</p>
           <div class="series-detail-actions">
             <RouterLink
-              v-if="continueChapter"
+              v-if="firstChapter"
               class="series-start-link"
-              :to="{
-                name: 'post-detail',
-                params: { slug: continueChapter.post.slug },
-                query: progressFor(continueChapter.post.slug) > 0 ? { resume: '1' } : {},
-              }"
+              :to="{ name: 'post-detail', params: { slug: firstChapter.post.slug } }"
             >
-              {{ continueLabel }}
+              开始阅读
               <ArrowRight :size="16" aria-hidden="true" />
             </RouterLink>
-            <span>{{ readCount }} / {{ series.chapterCount }} 章已读</span>
+            <span>{{ series.chapterCount }} 章</span>
           </div>
-        </div>
-        <div class="series-detail-progress" :style="{ '--series-progress': `${overallProgress}%` }">
-          <strong>{{ overallProgress }}%</strong>
-          <span>阅读进度</span>
         </div>
       </header>
 
@@ -174,13 +124,6 @@ onBeforeUnmount(() => {
                 <time :datetime="postDate(chapter.post) || undefined">{{ formatFullDate(postDate(chapter.post)) }}</time>
               </small>
               <strong>{{ chapter.post.title }}</strong>
-            </span>
-            <span class="series-chapter-reading">
-              <ReadingCup :progress="progressFor(chapter.post.slug)" size="compact" />
-              <small :class="{ complete: isRead(chapter.post.slug) }">
-                <CheckCircle2 v-if="isRead(chapter.post.slug)" :size="13" aria-hidden="true" />
-                {{ chapterState(chapter) }}
-              </small>
             </span>
             <ArrowRight :size="16" aria-hidden="true" />
           </RouterLink>

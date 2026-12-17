@@ -3,57 +3,42 @@ import { ArrowRight, X } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 
-import { useReadingState } from '@/composables/useReadingState'
 import {
   api,
   ApiError,
   type CategoryResponse,
   type PostSummaryResponse,
-  type TagResponse,
 } from '@/services/api'
 import { formatDate, postDate } from '@/services/format'
-
-type ExploreFilterType = 'category' | 'tag'
 
 const route = useRoute()
 const router = useRouter()
 const categories = ref<CategoryResponse[]>([])
-const tags = ref<TagResponse[]>([])
 const posts = ref<PostSummaryResponse[]>([])
 const loadingCategories = ref(true)
-const loadingTags = ref(true)
 const loadingPosts = ref(false)
 const categoriesError = ref('')
-const tagsError = ref('')
 const postsError = ref('')
 const resultsRef = ref<HTMLElement | null>(null)
-const { statusLabel } = useReadingState()
 let postsRequestId = 0
 
-const selectedType = computed<ExploreFilterType | ''>(() => {
-  const value = route.query.type
-  return value === 'category' || value === 'tag' ? value : ''
-})
 const selectedSlug = computed(() => {
+  if (route.query.type && route.query.type !== 'category') {
+    return ''
+  }
   const value = route.query.slug
   return typeof value === 'string' ? value : ''
 })
-const selectedName = computed(() => {
-  if (selectedType.value === 'category') {
-    return categories.value.find((item) => item.slug === selectedSlug.value)?.name || selectedSlug.value
-  }
-  if (selectedType.value === 'tag') {
-    return tags.value.find((item) => item.slug === selectedSlug.value)?.name || selectedSlug.value
-  }
-  return ''
-})
+const selectedName = computed(() => (
+  categories.value.find((item) => item.slug === selectedSlug.value)?.name || selectedSlug.value
+))
 
-async function selectFilter(type: ExploreFilterType, slug: string) {
-  if (selectedType.value === type && selectedSlug.value === slug) {
+async function selectCategory(slug: string) {
+  if (selectedSlug.value === slug) {
     await clearFilter()
     return
   }
-  await router.push({ name: 'explore', query: { type, slug } })
+  await router.push({ name: 'explore', query: { type: 'category', slug } })
   await nextTick()
   resultsRef.value?.scrollIntoView({
     behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
@@ -78,22 +63,9 @@ async function loadCategories() {
   }
 }
 
-async function loadTags() {
-  loadingTags.value = true
-  tagsError.value = ''
-  try {
-    tags.value = await api.publicTags()
-  } catch (error: unknown) {
-    tags.value = []
-    tagsError.value = error instanceof ApiError ? error.message : '标签加载失败，请稍后重试。'
-  } finally {
-    loadingTags.value = false
-  }
-}
-
-async function loadPosts(type = selectedType.value, slug = selectedSlug.value) {
+async function loadPosts(slug = selectedSlug.value) {
   const requestId = ++postsRequestId
-  if (!type || !slug) {
+  if (!slug) {
     posts.value = []
     postsError.value = ''
     loadingPosts.value = false
@@ -103,9 +75,7 @@ async function loadPosts(type = selectedType.value, slug = selectedSlug.value) {
   loadingPosts.value = true
   postsError.value = ''
   try {
-    const result = type === 'category'
-      ? await api.publicCategoryPosts(slug)
-      : await api.publicTagPosts(slug)
+    const result = await api.publicCategoryPosts(slug)
     if (requestId === postsRequestId) {
       posts.value = result
     }
@@ -114,7 +84,7 @@ async function loadPosts(type = selectedType.value, slug = selectedSlug.value) {
       posts.value = []
       postsError.value = error instanceof ApiError
         ? error.message
-        : `${type === 'category' ? '分类' : '标签'}文章加载失败，请稍后重试。`
+        : '分类文章加载失败，请稍后重试。'
     }
   } finally {
     if (requestId === postsRequestId) {
@@ -124,10 +94,10 @@ async function loadPosts(type = selectedType.value, slug = selectedSlug.value) {
 }
 
 onMounted(() => {
-  void Promise.all([loadCategories(), loadTags()])
+  void loadCategories()
 })
-watch([selectedType, selectedSlug], ([type, slug]) => {
-  void loadPosts(type, slug)
+watch(selectedSlug, (slug) => {
+  void loadPosts(slug)
 }, { immediate: true })
 </script>
 
@@ -156,9 +126,9 @@ watch([selectedType, selectedSlug], ([type, slug]) => {
           v-for="category in categories"
           :key="category.id"
           type="button"
-          :class="{ active: selectedType === 'category' && selectedSlug === category.slug }"
-          :aria-pressed="selectedType === 'category' && selectedSlug === category.slug"
-          @click="selectFilter('category', category.slug)"
+          :class="{ active: selectedSlug === category.slug }"
+          :aria-pressed="selectedSlug === category.slug"
+          @click="selectCategory(category.slug)"
         >
           <strong>{{ category.name }}</strong>
           <small>{{ category.postCount }} 篇</small>
@@ -166,38 +136,9 @@ watch([selectedType, selectedSlug], ([type, slug]) => {
       </div>
     </section>
 
-    <section class="explore-simple-section" aria-labelledby="explore-tags-title">
-      <header class="explore-simple-section-title">
-        <h3 id="explore-tags-title">标签</h3>
-      </header>
-
-      <div v-if="loadingTags" class="public-empty compact is-loading" role="status">正在读取标签…</div>
-      <div v-else-if="tagsError" class="public-empty compact is-error" role="alert">
-        <strong>标签暂时无法加载</strong>
-        <span>{{ tagsError }}</span>
-        <button class="public-state-action compact" type="button" @click="loadTags">重新加载</button>
-      </div>
-      <div v-else-if="tags.length === 0" class="public-empty compact is-empty">
-        还没有标签。
-      </div>
-      <div v-else class="explore-simple-tags">
-        <button
-          v-for="tag in tags"
-          :key="tag.id"
-          type="button"
-          :class="{ active: selectedType === 'tag' && selectedSlug === tag.slug }"
-          :aria-pressed="selectedType === 'tag' && selectedSlug === tag.slug"
-          @click="selectFilter('tag', tag.slug)"
-        >
-          <span># {{ tag.name }}</span>
-          <small>{{ tag.postCount }}</small>
-        </button>
-      </div>
-    </section>
-
-    <section v-if="selectedType && selectedSlug" ref="resultsRef" class="explore-simple-results" aria-live="polite">
+    <section v-if="selectedSlug" ref="resultsRef" class="explore-simple-results" aria-live="polite">
       <header>
-        <h3>{{ selectedType === 'tag' ? '# ' : '' }}{{ selectedName }}</h3>
+        <h3>{{ selectedName }}</h3>
         <button type="button" aria-label="清除当前筛选" title="清除筛选" @click="clearFilter">
           <X :size="17" aria-hidden="true" />
         </button>
@@ -210,16 +151,15 @@ watch([selectedType, selectedSlug], ([type, slug]) => {
         <button class="public-state-action compact" type="button" @click="loadPosts()">重新加载</button>
       </div>
       <div v-else-if="posts.length === 0" class="public-empty compact is-empty">
-        这条线索下还没有已发布文章。
+        这个分类下还没有已发布文章。
       </div>
       <div v-else class="explore-result-list">
         <RouterLink v-for="post in posts" :key="post.id" :to="`/posts/${post.slug}`" class="explore-result-row">
           <time>{{ formatDate(postDate(post)) }}</time>
           <span>
             <strong>{{ post.title }}</strong>
-            <small>{{ post.category?.name || '未分类' }} · {{ post.tags.length }} 个标签</small>
+            <small>{{ post.category?.name || '未分类' }}</small>
           </span>
-          <small v-if="statusLabel(post.slug)" class="reading-badge compact">{{ statusLabel(post.slug) }}</small>
           <ArrowRight :size="15" aria-hidden="true" />
         </RouterLink>
       </div>
