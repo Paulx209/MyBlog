@@ -6,9 +6,20 @@ import org.springframework.util.unit.DataSize;
 @ConfigurationProperties(prefix = "blog.uploads")
 public class BlogUploadProperties {
 
+    public enum Provider { LOCAL, BOS }
+
+    private Provider provider = Provider.LOCAL;
     private String rootDir = "../data/uploads";
     private String publicPath = "/uploads";
     private DataSize maxImageSize = DataSize.ofMegabytes(5);
+
+    public Provider getProvider() {
+        return provider;
+    }
+
+    public void setProvider(Provider provider) {
+        this.provider = provider;
+    }
 
     public String getRootDir() {
         return rootDir;

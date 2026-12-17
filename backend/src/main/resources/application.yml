@@ -52,9 +52,15 @@ blog:
     timeout-seconds: ${BLOG_GITHUB_TIMEOUT_SECONDS:6}
     max-repositories: ${BLOG_GITHUB_MAX_REPOSITORIES:20}
   uploads:
+    provider: ${BLOG_UPLOAD_PROVIDER:local}
     root-dir: ${BLOG_UPLOAD_ROOT_DIR:../data/uploads}
     public-path: ${BLOG_UPLOAD_PUBLIC_PATH:/uploads}
     max-image-size: ${BLOG_UPLOAD_MAX_IMAGE_SIZE:5MB}
+  bos:
+    endpoint: ${BLOG_BOS_ENDPOINT:https://bj.bcebos.com}
+    bucket: ${BLOG_BOS_BUCKET:}
+    public-base-url: ${BLOG_BOS_PUBLIC_BASE_URL:}
+    key-prefix: ${BLOG_BOS_KEY_PREFIX:blog-images}
   presence:
     offline-threshold-minutes: ${BLOG_PRESENCE_OFFLINE_THRESHOLD_MINUTES:3}
     viewer-window-minutes: ${BLOG_PRESENCE_VIEWER_WINDOW_MINUTES:5}

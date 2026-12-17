@@ -1,0 +1,10 @@
+{
+  "accessControlList": [
+    {
+      "effect": "Allow",
+      "grantee": [{"id": "*"}],
+      "permission": ["GetObject"],
+      "resource": ["etge209/blog-images/*"]
+    }
+  ]
+}
