@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,6 +33,7 @@ public class PresenceController {
     private final byte[] reportToken;
     private final ClientRequestInfo clientRequestInfo;
     private final BoundedFixedWindowRateLimiter rateLimiter;
+    private final ArrayDeque<Long> waves = new ArrayDeque<>();
 
     public PresenceController(
         PresenceService presenceService,
@@ -81,6 +84,36 @@ public class PresenceController {
             throw BlogException.tooManyRequests("访客心跳过于频繁，请稍后再试");
         }
         return presenceService.recordViewer(request.visitorId());
+    }
+
+    // No visitor identity or message is sent to the desktop. Acknowledge after notification.
+    public record WaveBatch(long cursor, int count) {}
+
+    @PostMapping("/wave")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void wave(@Valid @RequestBody PresenceViewerHeartbeatRequest request, HttpServletRequest httpRequest) {
+        Duration window = Duration.ofMinutes(5);
+        if (!rateLimiter.tryAcquire("wave-ip", clientRequestInfo.clientIp(httpRequest), 6, window)
+                || !rateLimiter.tryAcquire("wave-visitor", request.visitorId().trim(), 1, window)) {
+            throw BlogException.tooManyRequests("刚刚已经打过招呼了，稍后再来吧");
+        }
+        synchronized (waves) {
+            if (waves.size() >= 100) waves.removeFirst();
+            waves.addLast(Math.max(System.currentTimeMillis(), waves.isEmpty() ? 0 : waves.getLast() + 1));
+        }
+    }
+
+    @PostMapping("/waves")
+    WaveBatch pollWaves(@RequestHeader(name = REPORT_TOKEN_HEADER, required = false) String token,
+                        @RequestBody WaveBatch ack) {
+        if (!isValidReportToken(token)) {
+            throw new BlogException(HttpStatus.UNAUTHORIZED, "PRESENCE_REPORT_UNAUTHORIZED", "Invalid presence report token");
+        }
+        synchronized (waves) {
+            long cutoff = Math.max(ack.cursor(), System.currentTimeMillis() - Duration.ofHours(1).toMillis());
+            while (!waves.isEmpty() && waves.getFirst() <= cutoff) waves.removeFirst();
+            return new WaveBatch(waves.isEmpty() ? 0 : waves.getLast(), waves.size());
+        }
     }
 
     private boolean isValidReportToken(String suppliedToken) {

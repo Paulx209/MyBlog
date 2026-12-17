@@ -41,6 +41,8 @@ public class SecurityConfig {
         "/api/posts/*/comments",
         "/api/presence",
         "/api/presence/viewers",
+        "/api/presence/wave",
+        "/api/presence/waves",
         "/api/chat/**"
     };
 
@@ -71,8 +73,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/search").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/site-profile").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/presence").permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/presence", "/api/presence/viewers").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/presence", "/api/presence/day").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/presence", "/api/presence/viewers",
+                    "/api/presence/wave", "/api/presence/waves").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/posts/*/comments").permitAll()
                 .requestMatchers("/api/chat/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()

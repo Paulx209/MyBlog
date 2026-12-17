@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "presence_activities")
@@ -33,6 +34,23 @@ public class PresenceActivity {
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+
+    @Column(name = "started_at")
+    private LocalDateTime startedAt;
+
+    public LocalDateTime getStartedAt() {
+        return startedAt;
+    }
+
+    public void setStartedAt(LocalDateTime startedAt) {
+        this.startedAt = startedAt;
+    }
+
+    @Column(columnDefinition = "TEXT", length = 32768)
+    private String artwork;
+
+    public String getArtwork() { return artwork; }
+    public void setArtwork(String artwork) { this.artwork = artwork; }
 
     public Long getId() {
         return id;

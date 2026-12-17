@@ -17,6 +17,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
@@ -31,15 +32,18 @@ public class PresenceService {
     private final PresenceStatusSnapshotRepository snapshotRepository;
     private final PresenceViewerHeartbeatRepository viewerRepository;
     private final BlogPresenceProperties properties;
+    private final ActivityJournal journal;
 
     public PresenceService(
         PresenceStatusSnapshotRepository snapshotRepository,
         PresenceViewerHeartbeatRepository viewerRepository,
-        BlogPresenceProperties properties
+        BlogPresenceProperties properties,
+        ActivityJournal journal
     ) {
         this.snapshotRepository = snapshotRepository;
         this.viewerRepository = viewerRepository;
         this.properties = properties;
+        this.journal = journal;
     }
 
     @Transactional
@@ -56,8 +60,27 @@ public class PresenceService {
         LocalDateTime now = LocalDateTime.now();
         PresenceStatusSnapshot snapshot = snapshotRepository.findWithActivitiesById(SNAPSHOT_ID)
             .orElseGet(this::newSnapshot);
+        List<PresenceActivity> next = toActivities(request.activities());
+        // Only explicit consent can expose a track alongside a foreground application.
+        snapshot.setShareMusic(Boolean.TRUE.equals(request.shareMusic()));
+        if (Boolean.FALSE.equals(request.shareMusic())) {
+            next.removeIf(a -> isMusic(a.getType()));
+        }
+        next.stream().filter(a -> !isMusic(a.getType())).findFirst()
+            .ifPresent(a -> journal.record(a.getType()));
+        boolean continuous = isOnline(snapshot, now);
+        for (PresenceActivity activity : next) {
+            // Only uninterrupted heartbeats for the same application or track count.
+            LocalDateTime start = continuous ? snapshot.getActivities().stream()
+                .filter(previous -> previous.getType().equals(activity.getType())
+                    && Objects.equals(previous.getDetail(), activity.getDetail()))
+                .map(PresenceActivity::getStartedAt)
+                .filter(Objects::nonNull)
+                .findFirst().orElse(now) : now;
+            activity.setStartedAt(start);
+        }
         snapshot.setLastSeenAt(now);
-        snapshot.replaceActivities(toActivities(request.activities()));
+        snapshot.replaceActivities(next);
         return toResponse(snapshotRepository.save(snapshot), now);
     }
 
@@ -118,6 +141,10 @@ public class PresenceService {
         PresenceActivity activity = new PresenceActivity();
         activity.setType(type);
         activity.setDetail(detail);
+        if (definition.isMusic() && request.artwork() != null && request.artwork().startsWith("/9j/")
+                && request.artwork().matches("[A-Za-z0-9+/]+={0,2}")) {
+            activity.setArtwork(request.artwork());
+        }
         activity.setLabel(detail == null ? definition.getLabel() : definition.getDetailPrefix() + detail);
         activity.setSortOrder(sortOrder);
         return Optional.of(activity);
@@ -128,25 +155,34 @@ public class PresenceService {
         return definition != null && definition.isMusic();
     }
 
-    private PresenceStatusResponse toResponse(PresenceStatusSnapshot snapshot, LocalDateTime now) {
-        boolean online = snapshot.getLastSeenAt() != null
+    private boolean isOnline(PresenceStatusSnapshot snapshot, LocalDateTime now) {
+        return snapshot.getLastSeenAt() != null
             && !snapshot.getLastSeenAt().isBefore(now.minusMinutes(properties.getOfflineThresholdMinutes()));
+    }
+
+    private PresenceStatusResponse toResponse(PresenceStatusSnapshot snapshot, LocalDateTime now) {
+        boolean online = isOnline(snapshot, now);
         boolean hasRecentActivity = snapshot.getLastSeenAt() != null
             && !snapshot.getLastSeenAt().isBefore(now.minus(RECENT_ACTIVITY_WINDOW));
-        List<PresenceActivityResponse> activities = online || hasRecentActivity
-            ? snapshot.getActivities().stream()
-                .sorted(Comparator
-                    .comparingInt((PresenceActivity activity) -> isMusic(activity.getType()) ? 1 : 0)
-                    .thenComparingInt(PresenceActivity::getSortOrder))
-                .limit(1)
-                .map(this::toActivityResponse)
-                .toList()
-            : List.of();
+        List<PresenceActivityResponse> activities = new ArrayList<>();
+        if (online || hasRecentActivity) {
+            var ordered = snapshot.getActivities().stream()
+                .sorted(Comparator.comparingInt(PresenceActivity::getSortOrder)).toList();
+            ordered.stream().filter(a -> !isMusic(a.getType())).findFirst()
+                .ifPresent(a -> activities.add(toActivityResponse(a, snapshot.getLastSeenAt())));
+            if ((online && snapshot.isShareMusic()) || activities.isEmpty()) {
+                ordered.stream().filter(a -> isMusic(a.getType())).findFirst()
+                    .ifPresent(a -> activities.add(toActivityResponse(a, snapshot.getLastSeenAt())));
+            }
+        }
         return new PresenceStatusResponse(online, snapshot.getLastSeenAt(), activities, viewerCount(now));
     }
 
-    private PresenceActivityResponse toActivityResponse(PresenceActivity activity) {
-        return new PresenceActivityResponse(activity.getType(), activity.getLabel(), activity.getDetail(), isMusic(activity.getType()));
+    private PresenceActivityResponse toActivityResponse(PresenceActivity activity, LocalDateTime lastSeen) {
+        long minutes = activity.getStartedAt() == null ? 0
+            : Math.max(0, Duration.between(activity.getStartedAt(), lastSeen).toMinutes());
+        return new PresenceActivityResponse(activity.getType(), activity.getLabel(), activity.getDetail(),
+            isMusic(activity.getType()), minutes, activity.getArtwork());
     }
 
     private long viewerCount(LocalDateTime now) {

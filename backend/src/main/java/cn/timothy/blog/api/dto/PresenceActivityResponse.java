@@ -4,6 +4,8 @@ public record PresenceActivityResponse(
     String type,
     String label,
     String detail,
-    boolean music
+    boolean music,
+    long durationMinutes,
+    String artwork
 ) {
 }

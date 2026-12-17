@@ -96,6 +96,7 @@ class BlogApiIntegrationTests {
         jdbcTemplate.update("delete from posts where slug like 'integration-post-%' or slug = 'anonymous-post'");
         jdbcTemplate.update("delete from categories where slug like 'integration-category-%'");
         jdbcTemplate.update("delete from uploaded_files where original_filename like 'integration-%'");
+        jdbcTemplate.update("delete from presence_minutes");
         jdbcTemplate.update("delete from presence_activities");
         jdbcTemplate.update("delete from presence_status_snapshot");
         jdbcTemplate.update("delete from presence_viewer_heartbeats");
@@ -634,6 +635,71 @@ class BlogApiIntegrationTests {
             .andExpect(jsonPath("$.activities[0].type").value("CODEX"))
             .andExpect(jsonPath("$.activities[0].label").value("作者正在使用 Codex"))
             .andExpect(jsonPath("$.activities.length()").value(1));
+    }
+
+    @Test
+    void musicOptInAndJournalPrivacy() throws Exception {
+        String payload = """
+            {"activities":[{"type":"IDEA","detail":"never-send-file-name"},{"type":"music","detail":"Test - Artist",
+              "artwork":"/9j/AA=="}],"shareMusic":true}
+            """;
+        mockMvc.perform(post("/api/presence").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(payload))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.activities.length()").value(2))
+            .andExpect(jsonPath("$.activities[1].artwork").value("/9j/AA=="));
+        jdbcTemplate.update("update presence_status_snapshot set share_music = false");
+        mockMvc.perform(get("/api/presence")).andExpect(jsonPath("$.activities.length()").value(1));
+        jdbcTemplate.update("update presence_status_snapshot set share_music = true");
+        mockMvc.perform(get("/api/presence")).andExpect(jsonPath("$.activities.length()").value(2));
+        mockMvc.perform(post("/api/presence").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(payload.replace("true", "false")))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.activities.length()").value(1));
+        mockMvc.perform(get("/api/presence/day")).andExpect(status().isOk())
+            .andExpect(jsonPath("$.spans[0].category").value("code"))
+            .andExpect(jsonPath("$.spans[0].detail").doesNotExist());
+        mockMvc.perform(get("/api/presence/day?daysAgo=7")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void wavesRequireAcknowledgmentAndLimitVisitors() throws Exception {
+        String wave = """
+            {"visitorId":"card-visitor"}
+            """;
+        mockMvc.perform(post("/api/presence/wave").contentType(MediaType.APPLICATION_JSON).content(wave))
+            .andExpect(status().isNoContent());
+        mockMvc.perform(post("/api/presence/wave").contentType(MediaType.APPLICATION_JSON).content(wave))
+            .andExpect(status().isTooManyRequests());
+        mockMvc.perform(post("/api/presence/waves").contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isUnauthorized());
+        String ack = mockMvc.perform(post("/api/presence/waves").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1))
+            .andReturn().getResponse().getContentAsString();
+        mockMvc.perform(post("/api/presence/waves").header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content(ack))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(0));
+    }
+
+    @Test
+    void presenceDurationFollowsContinuousHeartbeatsOnly() throws Exception {
+        reportActivity("IDEA", 0);
+        jdbcTemplate.update("update presence_activities set started_at = ?", LocalDateTime.now().minusMinutes(42));
+        reportActivity("IDEA", 42);
+        reportActivity("CHROME", 0);
+        jdbcTemplate.update("update presence_activities set started_at = ?", LocalDateTime.now().minusMinutes(42));
+        jdbcTemplate.update("update presence_status_snapshot set last_seen_at = ?", LocalDateTime.now().minusMinutes(5));
+        reportActivity("CHROME", 0);
+    }
+
+    private void reportActivity(String type, int minutes) throws Exception {
+        mockMvc.perform(post("/api/presence")
+                .header(PRESENCE_REPORT_TOKEN_HEADER, PRESENCE_REPORT_TOKEN)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                    {"activities":[{"type":"%s"}]}
+                    """.formatted(type)))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.activities[0].durationMinutes").value(minutes));
     }
 
     @Test
