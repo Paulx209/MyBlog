@@ -4,6 +4,7 @@ import {
   Code2,
   FileText,
   Home,
+  LibraryBig,
   Moon,
   Rss,
   Search,
@@ -123,6 +124,7 @@ const commandGroups = computed(() => {
   ]
   const commands: PaletteCommand[] = [
     routeCommand('home', '首页', ['home', '主页', '卡片'], Home, '/'),
+    routeCommand('books', '书架', ['books', '藏书', '书籍'], LibraryBig, '/books'),
     routeCommand('about', '关于', ['about', '作者'], UserRound, '/about'),
     {
       id: 'theme-light',

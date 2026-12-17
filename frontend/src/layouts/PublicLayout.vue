@@ -53,6 +53,7 @@ const {
 
 const navItems = [
   { label: '首页', to: '/' },
+  { label: '书架', to: '/books' },
   { label: '关于', to: '/about' },
 ]
 
@@ -162,6 +163,7 @@ function closeCommandPalette() {
 }
 
 function handleCommandShortcut(event: KeyboardEvent) {
+  if (document.querySelector('dialog[open]')) return
   if (event.defaultPrevented || event.repeat || event.altKey) {
     return
   }
@@ -227,6 +229,7 @@ function routeMeta() {
     series: `专栏 - ${currentSiteName}`,
     'series-detail': `专栏 - ${currentSiteName}`,
     explore: `探索 - ${currentSiteName}`,
+    books: `书架 - ${currentSiteName}`,
     about: `关于 - ${currentSiteName}`,
     'not-found': `页面未找到 - ${currentSiteName}`,
   }
@@ -238,6 +241,7 @@ function routeMeta() {
     series: '按章节阅读完整的专题与系列文章。',
     'series-detail': '浏览专栏目录与章节内容。',
     explore: '按分类探索博客内容。',
+    books: 'etge 的技术书架。',
     about: '关于作者和这个博客。',
     'not-found': '当前访问的页面不存在或已经移动。',
   }

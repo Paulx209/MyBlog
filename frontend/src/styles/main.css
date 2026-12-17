@@ -10711,6 +10711,109 @@ body:has(.public-command-backdrop) {
   }
 }
 
+/* Cloth bindings and continuous wooden ledges */
+.library { container-type: inline-size; }
+.library > header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 24px; }
+.library > header h2 { margin: 0; font-size: 24px; color: var(--public-heading); }
+.library > header span { color: var(--public-muted); font-size: 13px; }
+.library-case {
+  --unit: clamp(.78px, .132cqw, 1.18px);
+  --row: calc(282 * var(--unit));
+  display: flex;
+  flex-wrap: wrap;
+  padding: 0 5% 36px;
+  background: repeating-linear-gradient(to bottom,
+    transparent 0, transparent calc(var(--row) - 66px),
+    #5030190d calc(var(--row) - 43px), #42271830 calc(var(--row) - 36px),
+    #b48d62 calc(var(--row) - 36px), #d3b693 calc(var(--row) - 31px),
+    #987151 calc(var(--row) - 30px), #ae825e calc(var(--row) - 28px),
+    #8a6446 calc(var(--row) - 21px), #38220f40 calc(var(--row) - 20px),
+    transparent var(--row));
+}
+.binding {
+  height: var(--row);
+  width: calc(var(--thickness) * var(--unit));
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 0 0 34px;
+  background: none;
+  border: none;
+  perspective: 700px;
+}
+.book-spine, .book-front, .book-edge {
+  background-color: var(--cloth);
+  background-image: repeating-linear-gradient(93deg,#00000009 0 1px,transparent 1px 3px),
+    repeating-linear-gradient(4deg,#ffffff0c 0 1px,transparent 1px 3px);
+  color: var(--type);
+}
+.book-spine {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  width: 100%;
+  height: calc(var(--height) * var(--unit) * 2.34);
+  border-radius: 4px 5px 3px 3px;
+  box-shadow: inset 2px 0 3px #0005, inset -3px 0 5px #0005, inset 0 1px 1px #fff9,
+    inset 0 -3px 2px #0004, 2px 2px 3px #20170844, 9px -3px 10px #20170812;
+  transition: transform .32s ease, box-shadow .32s;
+  padding: calc(18 * var(--unit)) 0 calc(9 * var(--unit));
+}
+.book-spine::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(90deg,#0001, #fff2 16%,#fff0 55%, #0002 90%, #0003);
+}
+.binding-title {
+  writing-mode: vertical-rl;
+  font: 700 calc(13.6 * var(--unit))/1.15 Georgia, "Songti SC", SimSun, serif;
+  letter-spacing: .045em;
+  white-space: nowrap;
+}
+.binding-mark { margin-top: auto; color: var(--foil); font: calc(17 * var(--unit)) Georgia, serif; }
+.book-spine small { margin-top: 4px; font: 10px Georgia, serif; }
+.embossed { border-block: 5px double var(--foil); padding-top: calc(14 * var(--unit)); }
+.binding:nth-child(6n) { transform-origin: 50% calc(100% - 34px); transform: rotate(8deg); margin-right: calc(34 * var(--unit)); }
+.binding:is(:hover,:focus-visible) { z-index: 1; }
+.binding:is(:hover,:focus-visible) .book-spine {
+  transform: translateZ(58px) translateY(-6px) rotateX(-5deg);
+  box-shadow: inset -4px 0 5px #0004, inset 4px 1px 3px #fff3, 8px 7px 10px #20170855;
+}
+body:has(:is(.book-dialog,.keepsake-dialog)[open]) { overflow: hidden; }
+:is(.book-dialog,.keepsake-dialog)::backdrop { background: #10161394; backdrop-filter: blur(6px); }
+.book-dialog {
+  background: transparent; overflow: visible; padding: 0; border: 0;
+  width: fit-content; margin: auto; color: white;
+}
+.exhibit-close {
+  border: 0; border-radius: 50%; background: #14141470; color: white; display: grid;
+  place-items: center; width: 38px; height: 38px; position: absolute; top: -54px; right: 0;
+}
+.exhibit { width: min(65vw, 43svh, 366px); aspect-ratio: .7; perspective: 1000px; animation: take-book .5s both; }
+.book-object {
+  height: 100%; position: relative; transform-style: preserve-3d; transition: transform .21s ease-out;
+  transform: rotateX(var(--pitch, -5deg)) rotateY(var(--yaw, 20deg));
+}
+.book-front {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: start;
+  padding: 11% 9% 0 12%; overflow: hidden; border-radius: 4px;
+  box-shadow: inset 3px 0 3px #0004, inset -1px 1px 2px #fff5, 16px 28px 50px #0005;
+}
+.book-front::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg,#0002,#fff1 3%,#0003 5%,#fff2 6%,transparent 9%,#fff1); }
+.book-front img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.book-front small { color: var(--foil); letter-spacing: .14em; font: 12px Consolas, monospace; }
+.book-front h3 { text-wrap: balance; font: 700 min(6.7vw,4.2svh,36px)/1.35 Georgia, SimSun, serif; margin: 10% 0 4%; color: inherit; }
+.book-front span { font: italic min(4vw,2.4svh,17px) Georgia, SimSun, serif; }
+.book-front svg { position: absolute; width: 106%; left: -1%; bottom: -4%; }
+.book-edge, .book-paper { position: absolute; height: 99%; top: .5%; width: 11%; transform-origin: left; transform: rotateY(90deg); }
+.book-edge { filter: brightness(.75); transform: rotateY(90deg); }
+.book-paper { left: 99.5%; background: repeating-linear-gradient(90deg, #cec4ae 0 1px, #f3e9d4 1px 3px); }
+@keyframes take-book { from { opacity: 0; transform: perspective(800px) rotateY(-75deg) scale(.6); } }
+@container (max-width: 660px) {
+  .library-case { padding-inline: 2%; --unit: clamp(.8px, .28cqw, 1.06px); }
+  .binding { width: calc(var(--thickness) * .316cqw); }
+  .binding:nth-child(6n) { transform: none; margin-right: 0; }
+}
 @media (max-height: 499px) {
   .public-boot-stage { top: 52%; gap: 6px; }
   .public-boot-stage h1 { font-size: 20px; }
@@ -10721,5 +10824,7 @@ body:has(.public-command-backdrop) {
   .public-boot-stage { top: 62%; }
 }
 @media (prefers-reduced-motion: reduce) {
+  .exhibit { animation: none; }
+  .book-object, .book-spine { transition: none; }
   .boot-song .card-wave i { animation: none; }
 }
