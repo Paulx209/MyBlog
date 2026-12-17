@@ -3,33 +3,15 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, type CSSPro
 
 import type { PublicThemeMode } from '@/composables/usePublicTheme'
 
-type FogBrandContext = 'profile' | 'boot'
-
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   label: string
   theme: PublicThemeMode
-  context?: FogBrandContext
-}>(), {
-  context: 'profile',
-})
+}>()
 
 const PROFILE_FOG_SESSION_KEY = 'taoge-blog-brand-fog-cleared-v1'
-const BOOT_ASSEMBLE_SESSION_KEY = 'taoge-blog-boot-assembled-v1'
-const SHARD_MIN_DISTANCE = 220
-const SHARD_EXTRA_DISTANCE = 320
-const SHARD_MAX_DELAY_MS = 360
-const SHARD_MIN_DURATION_MS = 880
-const SHARD_EXTRA_DURATION_MS = 360
 const GRID_COLUMNS = 12
 const GRID_ROWS = 4
 const COMPLETE_RATIO = 0.58
-
-const isBoot = props.context === 'boot'
-
-type BootShard = {
-  character: string
-  style?: CSSProperties
-}
 
 const rootRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
@@ -38,27 +20,6 @@ const passiveFog = ref(false)
 const cursorVisible = ref(false)
 const cursorX = ref(0)
 const cursorY = ref(0)
-
-let assembleTimer: number | undefined
-let shardSettleMs = 0
-
-const assembled = ref(!isBoot || initialAssembled())
-const bootShards = ref<BootShard[]>(createBootShards())
-const bootWords = computed(() => {
-  const words: BootShard[][] = []
-  let word: BootShard[] = []
-  for (const shard of bootShards.value) {
-    word.push(shard)
-    if (/\s/.test(shard.character)) {
-      words.push(word)
-      word = []
-    }
-  }
-  if (word.length) {
-    words.push(word)
-  }
-  return words
-})
 
 const cursorStyle = computed<CSSProperties>(() => ({
   left: `${cursorX.value}px`,
@@ -75,62 +36,6 @@ const clearedCells = new Set<string>()
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-}
-
-function initialAssembled() {
-  if (typeof window === 'undefined' || prefersReducedMotion()) {
-    return true
-  }
-  try {
-    return window.sessionStorage.getItem(BOOT_ASSEMBLE_SESSION_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
-function createBootShards(): BootShard[] {
-  if (!isBoot) {
-    return []
-  }
-  const characters = Array.from(props.label)
-  if (assembled.value) {
-    return characters.map((character) => ({ character }))
-  }
-  shardSettleMs = 0
-  return characters.map((character) => {
-    const angle = Math.random() * Math.PI * 2
-    const distance = SHARD_MIN_DISTANCE + Math.random() * SHARD_EXTRA_DISTANCE
-    const delay = Math.round(Math.random() * SHARD_MAX_DELAY_MS)
-    const duration = SHARD_MIN_DURATION_MS + Math.round(Math.random() * SHARD_EXTRA_DURATION_MS)
-    shardSettleMs = Math.max(shardSettleMs, delay + duration)
-    return {
-      character,
-      style: {
-        '--shard-x': `${Math.round(Math.cos(angle) * distance)}px`,
-        '--shard-y': `${Math.round(Math.sin(angle) * distance)}px`,
-        '--shard-rot': `${Math.round(Math.random() * 220 - 110)}deg`,
-        '--shard-scale': (0.55 + Math.random() * 1.3).toFixed(2),
-        '--shard-delay': `${delay}ms`,
-        '--shard-duration': `${duration}ms`,
-      } as CSSProperties,
-    }
-  })
-}
-
-function scheduleAssembleSettle() {
-  window.clearTimeout(assembleTimer)
-  assembleTimer = window.setTimeout(completeAssemble, shardSettleMs + 150)
-}
-
-function completeAssemble() {
-  window.clearTimeout(assembleTimer)
-  assembled.value = true
-  bootShards.value = createBootShards()
-  try {
-    window.sessionStorage.setItem(BOOT_ASSEMBLE_SESSION_KEY, '1')
-  } catch {
-    // Session storage may be unavailable; the assemble simply replays next visit.
-  }
 }
 
 function hasClearedFog() {
@@ -363,34 +268,15 @@ function handleMotionChange(event: MediaQueryListEvent) {
 }
 
 watch(
-  () => props.label,
-  () => {
-    if (!isBoot) {
-      return
-    }
-    bootShards.value = createBootShards()
-    if (!assembled.value) {
-      scheduleAssembleSettle()
-    }
-  },
-)
-
-watch(
   () => [props.label, props.theme],
   () => {
-    if (!isBoot && !fogCleared.value) {
+    if (!fogCleared.value) {
       void nextTick(configureFog)
     }
   },
 )
 
 onMounted(() => {
-  if (isBoot) {
-    if (!assembled.value) {
-      scheduleAssembleSettle()
-    }
-    return
-  }
   motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
   motionPreference.addEventListener?.('change', handleMotionChange)
   if (motionPreference.matches) {
@@ -403,7 +289,6 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  window.clearTimeout(assembleTimer)
   window.clearTimeout(passiveTimer)
   resizeObserver?.disconnect()
   motionPreference?.removeEventListener?.('change', handleMotionChange)
@@ -412,24 +297,6 @@ onBeforeUnmount(() => {
 
 <template>
   <h1
-    v-if="isBoot"
-    class="fog-brand-mark"
-    :class="{ 'is-assembled': assembled }"
-    :aria-label="label"
-  >
-    <span class="fog-brand-characters" aria-hidden="true">
-      <span v-for="(word, wordIndex) in bootWords" :key="wordIndex" class="fog-brand-word">
-        <span
-          v-for="(shard, index) in word"
-          :key="index"
-          class="fog-brand-character"
-          :style="shard.style"
-        >{{ shard.character }}</span>
-      </span>
-    </span>
-  </h1>
-  <h1
-    v-else
     ref="rootRef"
     class="fog-brand-mark"
     :class="{

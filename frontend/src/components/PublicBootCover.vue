@@ -1,33 +1,30 @@
 <script setup lang="ts">
 import { ArrowDown } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import FogBrandMark from '@/components/FogBrandMark.vue'
+import DotSignature from '@/components/DotSignature.vue'
+import { activityName } from '@/services/authorCard'
 import type { PublicThemeMode } from '@/composables/usePublicTheme'
 import type { PresenceStatusResponse } from '@/services/api'
 
 const props = defineProps<{
   siteName: string
   theme: PublicThemeMode
-  backgroundImageUrl?: string | null
+  accent: string
   presence: PresenceStatusResponse | null
   presenceUnavailable: boolean
-  entered: boolean
+  texture?: string | null
 }>()
 
 const emit = defineEmits<{
   enter: []
+  refresh: []
 }>()
 
-const backgroundFailed = ref(false)
-const backgroundLoaded = ref(false)
-const revealed = ref(false)
-let revealFrame = 0
-const backgroundImageSrc = computed(() => {
-  const value = props.backgroundImageUrl?.trim() || ''
-  return value && !backgroundFailed.value ? value : ''
-})
-const activity = computed(() => props.presence?.activities[0] || null)
+const clock = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hour12: false })
+const time = ref(clock.format(new Date()))
+const activity = computed(() => props.presence?.activities.find(item => !item.music))
+const song = computed(() => props.presence?.online && props.presence.activities.find(item => item.music))
 const presenceStateText = computed(() => {
   if (props.presenceUnavailable) {
     return '未知'
@@ -45,89 +42,52 @@ const statusText = computed(() => {
     return '正在连接作者状态'
   }
 
-  const current = activity.value
-  if (!current) {
-    return props.presence.online ? '在线，暂未公开当前活动' : '最近没有公开活动'
+  if (!activity.value) {
+    const recent = props.presence.activities.find(item => item.music)
+    if (props.presence.online) return ''
+    return recent ? '最近听过 ' + activityName(recent) : '最近没有公开活动'
   }
-  if (current.music) {
-    const listeningTarget = current.detail || '音乐'
-    return props.presence.online ? `正在听 ${listeningTarget}` : `最近听过 ${listeningTarget}`
-  }
-  const applicationName = current.label.replace(/^(?:作者)?正在使用[\s：]*/, '').trim()
-  if (!applicationName) {
-    return props.presence.online ? '正在处理手头的事情' : '最近处理过一些事情'
-  }
-  return props.presence.online ? `正在使用 ${applicationName}` : `最近使用 ${applicationName}`
-})
-const statusTime = computed(() => {
-  const value = props.presence?.online ? props.presence.lastSeenAt : null
-  if (!value) {
-    return ''
-  }
-  const timestamp = Date.parse(value)
-  if (Number.isNaN(timestamp)) {
-    return ''
-  }
-  return new Intl.DateTimeFormat('zh-CN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).format(new Date(timestamp))
+  return (props.presence.online ? '正在使用 ' : '最近使用 ') + activityName(activity.value)
 })
 
-function handleBackgroundError() {
-  backgroundLoaded.value = false
-  backgroundFailed.value = true
+const cover = ref<HTMLElement>()
+let observer: IntersectionObserver
+let timer: number
+let visible = false
+function sync() {
+  clearInterval(timer)
+  if (!visible || document.hidden) return
+  time.value = clock.format(new Date())
+  timer = window.setInterval(() => {
+    time.value = clock.format(new Date())
+    emit('refresh')
+  }, 30000)
 }
-
-watch(() => props.backgroundImageUrl, () => {
-  backgroundFailed.value = false
-  backgroundLoaded.value = false
-})
-
 onMounted(() => {
-  revealFrame = window.requestAnimationFrame(() => {
-    revealed.value = true
-  })
+  observer = new IntersectionObserver(([entry]) => {
+    visible = entry.intersectionRatio >= .01
+    sync()
+  }, { threshold: .01 })
+  if (cover.value) observer.observe(cover.value)
+  document.addEventListener('visibilitychange', sync)
 })
-
 onBeforeUnmount(() => {
-  if (revealFrame) {
-    window.cancelAnimationFrame(revealFrame)
-  }
+  clearInterval(timer)
+  observer.disconnect()
+  document.removeEventListener('visibilitychange', sync)
 })
 </script>
 
 <template>
   <section
     class="public-shell public-boot-cover"
-    :class="{ 'is-entered': entered, 'is-revealed': revealed }"
+    ref="cover"
     aria-labelledby="public-boot-title"
   >
-    <img
-      v-if="backgroundImageSrc"
-      class="public-boot-image"
-      :class="{ 'is-loaded': backgroundLoaded }"
-      :src="backgroundImageSrc"
-      alt=""
-      aria-hidden="true"
-      width="1774"
-      height="887"
-      decoding="async"
-      fetchpriority="auto"
-      @load="backgroundLoaded = true"
-      @error="handleBackgroundError"
-    />
-    <div v-if="backgroundImageSrc" class="public-boot-image-shade" aria-hidden="true"></div>
-
+    <img v-if="texture" :key="texture" class="boot-texture" decoding="async" fetchpriority="low" :src="texture" alt="" @error="($event.target as HTMLImageElement).hidden = true" />
+    <DotSignature :theme="theme" :accent="accent" />
     <div class="public-boot-stage">
-      <FogBrandMark
-        id="public-boot-title"
-        :label="siteName"
-        :theme="theme"
-        context="boot"
-      />
-
+      <h1 id="public-boot-title">{{ siteName }}</h1>
       <div
         class="public-boot-status"
         :class="{
@@ -138,12 +98,14 @@ onBeforeUnmount(() => {
       >
         <span class="public-boot-status-dot" aria-hidden="true"></span>
         <span class="public-boot-presence-state">{{ presenceStateText }}</span>
-        <span class="public-boot-status-separator" aria-hidden="true">·</span>
-        <strong>{{ statusText }}</strong>
-        <time v-if="statusTime && presence?.lastSeenAt" :datetime="presence.lastSeenAt">· {{ statusTime }}</time>
+        <strong v-if="statusText">{{ statusText }}</strong>
+        <time>北京 {{ time }}</time>
+      </div>
+      <div v-if="song" class="boot-song">
+        <span class="card-wave" aria-hidden="true"><i v-for="n in 5" :key="n"></i></span>
+        {{ song.detail || '正在听音乐' }}
       </div>
     </div>
-
     <button class="public-boot-enter" type="button" @click="emit('enter')">
       <span>进入首页</span>
       <ArrowDown :size="17" aria-hidden="true" />

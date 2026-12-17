@@ -34,10 +34,8 @@ const bootPresence = ref<PresenceStatusResponse | null>(null)
 const bootPresenceUnavailable = ref(false)
 const bootPresenceLoading = ref(false)
 const bootCoverVisible = ref(route.name === 'home' && !hasSeenBootCover())
-const bootCoverEntered = ref(false)
-const showBootScene = ref(typeof window !== 'undefined' && window.matchMedia('(min-width: 761px)').matches)
+const homeRevealed = ref(false)
 const showAmbientScene = ref(typeof window !== 'undefined' && window.matchMedia('(min-width: 1366px)').matches)
-let bootSceneMedia: MediaQueryList | null = null
 let ambientSceneMedia: MediaQueryList | null = null
 
 const {
@@ -62,10 +60,11 @@ const siteName = computed(() => profile.value?.siteName?.trim() || DEFAULT_SITE_
 const displayName = computed(() => profile.value?.displayName?.trim() || DEFAULT_SITE_PROFILE.displayName)
 const slogan = computed(() => profile.value?.slogan?.trim() || '')
 const avatarUrl = computed(() => profile.value?.avatarUrl?.trim() || DEFAULT_SITE_PROFILE.avatarUrl)
-const homeSceneImageUrl = computed(() => homeAmbientImageUrl)
-const bootSceneImageUrl = computed(() => showBootScene.value ? homeSceneImageUrl.value : '')
+const ambientVisible = computed(() => showAmbientScene.value && (
+  route.name === 'explore' || (route.name === 'home' && (!bootCoverVisible.value || homeRevealed.value))
+))
 const homeAmbientStyle = computed<CSSProperties>(() => ({
-  '--public-home-ambient-image': `url(${JSON.stringify(homeSceneImageUrl.value)})`,
+  '--public-home-ambient-image': `url(${JSON.stringify(homeAmbientImageUrl)})`,
 }))
 const currentYear = new Date().getFullYear()
 const isArticleRoute = computed(() => route.name === 'post-detail')
@@ -87,7 +86,8 @@ function hasSeenBootCover() {
 }
 
 function markBootCoverSeen() {
-  bootCoverEntered.value = true
+  homeRevealed.value = true
+  if (hasSeenBootCover()) return
   try {
     window.sessionStorage.setItem(BOOT_SESSION_KEY, '1')
   } catch {
@@ -96,7 +96,7 @@ function markBootCoverSeen() {
 }
 
 async function loadBootPresence() {
-  if (bootPresenceLoading.value || bootPresence.value) {
+  if (bootPresenceLoading.value) {
     return
   }
   bootPresenceLoading.value = true
@@ -104,6 +104,7 @@ async function loadBootPresence() {
   try {
     bootPresence.value = await api.publicPresence()
   } catch {
+    bootPresence.value = null
     bootPresenceUnavailable.value = true
   } finally {
     bootPresenceLoading.value = false
@@ -120,21 +121,17 @@ function syncBootCoverForRoute() {
     return
   }
   bootCoverVisible.value = true
-  bootCoverEntered.value = false
   void loadBootPresence()
 }
 
 function enterBlog() {
   markBootCoverSeen()
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  publicShellRef.value?.scrollIntoView({
-    behavior: reducedMotion ? 'auto' : 'smooth',
-    block: 'start',
-  })
+  publicShellRef.value?.scrollIntoView({ behavior: 'instant', block: 'start' })
+  document.getElementById('public-main-content')?.focus({ preventScroll: true })
 }
 
 function handleBootScroll() {
-  if (bootCoverVisible.value && route.name === 'home' && window.scrollY > 20) {
+  if (!homeRevealed.value && bootCoverVisible.value && route.name === 'home' && window.scrollY > 20) {
     markBootCoverSeen()
   }
 }
@@ -148,6 +145,7 @@ function handleBootKeydown(event: KeyboardEvent) {
     return
   }
   if (event.key === 'Enter' || event.key === 'PageDown') {
+    if (!publicShellRef.value || publicShellRef.value.getBoundingClientRect().top <= 0) return
     event.preventDefault()
     enterBlog()
   }
@@ -218,7 +216,6 @@ function handleDocumentClick(event: MouseEvent) {
 }
 
 function syncSceneMedia() {
-  showBootScene.value = bootSceneMedia?.matches ?? false
   showAmbientScene.value = ambientSceneMedia?.matches ?? false
 }
 
@@ -264,10 +261,8 @@ watch(() => route.fullPath, () => {
 watch(profile, routeMeta)
 
 onMounted(async () => {
-  bootSceneMedia = window.matchMedia('(min-width: 761px)')
   ambientSceneMedia = window.matchMedia('(min-width: 1366px)')
   syncSceneMedia()
-  bootSceneMedia.addEventListener('change', syncSceneMedia)
   ambientSceneMedia.addEventListener('change', syncSceneMedia)
   document.addEventListener('click', handleDocumentClick)
   window.addEventListener('scroll', handleBootScroll, { passive: true })
@@ -292,7 +287,6 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
-  bootSceneMedia?.removeEventListener('change', syncSceneMedia)
   ambientSceneMedia?.removeEventListener('change', syncSceneMedia)
   document.removeEventListener('click', handleDocumentClick)
   window.removeEventListener('scroll', handleBootScroll)
@@ -306,17 +300,18 @@ onBeforeUnmount(() => {
     v-if="bootCoverVisible"
     :site-name="HOME_MOTTO"
     :theme="themeMode"
-    :background-image-url="bootSceneImageUrl"
     :presence="bootPresence"
     :presence-unavailable="bootPresenceUnavailable"
-    :entered="bootCoverEntered"
+    :texture="profile?.bootCoverImageUrl"
+    :accent="String(publicThemeStyle['--public-accent'])"
     :data-theme="themeMode"
     :style="publicThemeStyle"
+    @refresh="loadBootPresence"
     @enter="enterBlog"
   />
 
   <div
-    v-if="showAmbientScene && (route.name === 'home' || route.name === 'explore')"
+    v-if="ambientVisible"
     class="public-home-ambient"
     :class="{ 'public-home-ambient--explore': route.name === 'explore' }"
     :data-theme="themeMode"

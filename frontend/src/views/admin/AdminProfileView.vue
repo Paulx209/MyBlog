@@ -223,7 +223,7 @@ onBeforeUnmount(() => {
             <div>
               <span class="profile-boot-setting-kicker">HOME / BOOT COVER</span>
               <h3 id="profile-boot-setting-title">启动页背景</h3>
-              <p>上传后可立即预览，保存资料后才会发布到首页。</p>
+              <p>保存后，图片将作为 etge 点阵下的淡色底纹。留空使用纯点阵。</p>
             </div>
             <span class="profile-boot-setting-state">{{ previewBootCoverUrl ? 'CUSTOM' : 'DEFAULT' }}</span>
           </div>

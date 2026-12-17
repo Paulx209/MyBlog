@@ -7213,143 +7213,74 @@ body:has(.markdown-lightbox) {
   }
 }
 
-/* Home boot cover: a restrained image-first first viewport */
+/* Home boot cover */
 .public-shell.public-boot-cover {
   position: relative;
   z-index: 2;
-  isolation: isolate;
   width: 100%;
-  min-height: 100vh;
-  min-height: 100svh;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  min-height: max(350px, 100svh);
+  display: block;
   margin: 0;
-  overflow: hidden;
-  color: var(--public-text);
   border: 0;
-  background: #12150f;
+  background: radial-gradient(ellipse at 51% 34%, var(--public-accent-soft), transparent 72%), var(--public-bg);
   box-shadow: none;
   contain: paint;
 }
-
-.public-boot-image,
-.public-boot-image-shade {
+.boot-texture {
+  position: absolute; inset: 0; height: 100%; width: 100%; object-fit: cover;
+  opacity: .07; filter: grayscale(1);
+}
+@media (min-width: 761px) and (max-height: 680px) {
+  .public-sidebar { height: auto; min-height: 100svh; position: static; padding-block: 22px; }
+  .public-copyright { padding-top: 28px; }
+}
+.dot-signature {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  pointer-events: none;
+  color: color-mix(in srgb, var(--public-heading) 48%, var(--public-accent));
 }
-
-.public-boot-image {
-  z-index: -3;
-  object-fit: cover;
-  object-position: center;
-  opacity: 0;
-  filter: saturate(0.84) contrast(1.05) brightness(0.94);
-  transform: scale(1.045);
-  transition:
-    opacity 900ms ease,
-    transform 1800ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.public-boot-image.is-loaded {
-  opacity: 1;
-  transform: scale(1.012);
-}
-
-.public-boot-image-shade {
-  z-index: -2;
-  opacity: 0;
-  background:
-    linear-gradient(90deg, rgba(6, 9, 6, 0.52) 0%, rgba(8, 11, 7, 0.28) 48%, rgba(4, 6, 4, 0.08) 100%),
-    linear-gradient(180deg, rgba(3, 5, 3, 0.06), rgba(3, 5, 3, 0.3));
-  transition: opacity 760ms ease 100ms;
-}
-
-.public-boot-cover.is-revealed .public-boot-image-shade {
-  opacity: 1;
-}
-
-.public-boot-cover[data-theme="dark"] .public-boot-image {
-  filter: saturate(0.68) contrast(1.08) brightness(0.76);
-}
-
-.public-boot-cover[data-theme="dark"] .public-boot-image-shade {
-  background:
-    linear-gradient(90deg, rgba(4, 6, 4, 0.62) 0%, rgba(5, 8, 5, 0.32) 52%, rgba(3, 5, 3, 0.14) 100%),
-    linear-gradient(180deg, rgba(3, 5, 3, 0.1), rgba(3, 5, 3, 0.44));
-}
-
 .public-boot-stage {
-  width: min(880px, calc(100% - 48px));
-  align-self: center;
-  margin-left: clamp(54px, 12vw, 190px);
-  padding: 112px 0 154px;
-  transition: opacity 260ms ease, transform 360ms cubic-bezier(0.22, 1, 0.36, 1);
+  position: absolute;
+  top: 63%;
+  inset-inline: 16px;
+  display: grid;
+  justify-items: center;
+  gap: clamp(12px, 2.6vh, 25px);
+  text-align: center;
 }
-
-.public-boot-cover.is-entered .public-boot-stage {
-  opacity: 0.78;
-  transform: translateY(-8px);
-}
-
 .public-boot-stage h1 {
-  max-width: 820px;
   margin: 0;
-  color: #f0eadf;
-  font-family: "Times New Roman", Times, "Liberation Serif", serif;
-  font-size: clamp(32px, 4.4vw, 60px);
-  font-weight: 400;
-  line-height: 1.16;
-  letter-spacing: -0.025em;
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.32);
-  text-wrap: balance;
-  white-space: pre-wrap;
+  color: var(--public-heading);
+  font: italic clamp(20px, 2.65vw, 39px)/1.2 Georgia, "Times New Roman", serif;
+  letter-spacing: -.025em;
 }
-
-.public-boot-stage .fog-brand-character {
-  display: inline-block;
-  opacity: 0;
-  will-change: opacity, transform;
-}
-
-.public-boot-stage .fog-brand-word {
-  display: inline-block;
-  white-space: pre;
-}
-
-.public-boot-stage .fog-brand-mark.is-assembled .fog-brand-character {
-  opacity: 1;
-  will-change: auto;
-}
-
-.public-boot-cover.is-revealed .public-boot-stage .fog-brand-mark:not(.is-assembled) .fog-brand-character {
-  animation: public-boot-shard-in var(--shard-duration, 1100ms) cubic-bezier(0.2, 0.85, 0.3, 1.08) var(--shard-delay, 0ms) both;
-}
-
-.public-boot-status {
-  width: fit-content;
-  max-width: min(620px, 100%);
-  min-height: 42px;
+.public-boot-status, .boot-song {
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 34px;
-  padding: 10px 14px;
+  min-width: 0;
+  max-width: min(590px, 100%);
   color: var(--public-text);
-  border: 1px solid var(--public-line-strong);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--public-surface-soft) 76%, transparent);
-  box-shadow: var(--public-shadow-soft);
-  font-family: "Microsoft YaHei UI", "PingFang SC", sans-serif;
-  opacity: 0;
-  transform: translateY(14px);
-  backdrop-filter: blur(8px) saturate(0.82);
+  font-size: 12px;
 }
-
-.public-boot-cover.is-revealed .public-boot-status {
-  animation: public-boot-detail-in 560ms cubic-bezier(0.22, 1, 0.36, 1) 780ms both;
+.public-boot-status {
+  padding: 10px 16px;
+  border: 1px solid var(--public-line-strong);
+  background: var(--public-surface-soft);
+  border-radius: 30px;
+}
+.public-boot-status strong, .boot-song {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.public-boot-status time {
+  border-left: 1px solid var(--public-line-strong);
+  padding-left: 10px;
+  white-space: nowrap;
+  font: 12px Consolas, monospace;
 }
 
 .public-boot-status-dot {
@@ -7378,164 +7309,29 @@ body:has(.markdown-lightbox) {
   color: var(--live);
 }
 
-.public-boot-status.offline .public-boot-presence-state {
-  color: var(--public-muted);
-}
-
-.public-boot-status-separator {
-  opacity: 0.64;
-}
-
-.public-boot-status strong {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  font-size: 12px;
-  font-weight: 760;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.public-boot-status time {
-  flex: 0 0 auto;
-  color: var(--public-muted);
-  font-family: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .public-boot-enter {
-  position: absolute;
-  right: clamp(38px, 5vw, 76px);
-  bottom: clamp(42px, 7vh, 72px);
-  min-height: 46px;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 16px 0 18px;
-  color: var(--public-heading);
-  border: 1px solid var(--public-accent-border);
-  border-radius: 10px;
-  background: var(--public-surface);
-  box-shadow: var(--public-shadow-soft);
+  border: none;
+  background: none;
+  color: var(--public-text);
   font-size: 12px;
-  font-weight: 800;
-  opacity: 0;
-  transition: color 160ms ease, background 160ms ease, transform 180ms ease;
+  position: absolute;
+  bottom: 3%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
 }
-
-.public-boot-cover.is-revealed .public-boot-enter {
-  animation: public-boot-control-in 500ms ease 1080ms both;
+.public-boot-enter:hover { color: var(--public-accent-strong); }
+@media (max-width: 600px) {
+  .public-boot-stage { top: 54%; }
+  .public-boot-status { padding: 9px 12px; gap: 7px; font-size: 11px; }
+  .public-boot-status time { font-size: 11px; }
 }
-
-.public-boot-enter:hover,
-.public-boot-enter:focus-visible {
-  color: var(--public-on-accent);
-  background: var(--public-accent-strong);
-  transform: translateY(-2px);
-}
-
-.public-boot-enter svg {
-  animation: public-boot-arrow 900ms ease-in-out infinite alternate;
-}
-
-@keyframes public-boot-shard-in {
-  from {
-    opacity: 0;
-    transform: translate3d(var(--shard-x, 0px), var(--shard-y, 0px), 0) rotate(var(--shard-rot, 0deg)) scale(var(--shard-scale, 1));
-  }
-  62% {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
-  }
-}
-
-@keyframes public-boot-detail-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes public-boot-control-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes public-boot-arrow {
-  to { transform: translateY(3px); }
-}
-
-@media (max-width: 760px) {
-  .public-boot-stage {
-    width: calc(100% - 44px);
-    margin: 0 22px;
-    padding: 96px 12px 154px;
-  }
-
-  .public-boot-stage h1 {
-    font-size: clamp(25px, 6.8vw, 36px);
-    letter-spacing: -0.025em;
-    white-space: pre-wrap;
-  }
-
-  .public-boot-status {
-    width: 100%;
-    margin-top: 28px;
-  }
-
-  .public-boot-enter {
-    right: 28px;
-    bottom: 34px;
-  }
-}
-
-@media (max-height: 640px) and (min-width: 761px) {
-  .public-boot-stage {
-    padding-top: 88px;
-    padding-bottom: 116px;
-  }
-
-  .public-boot-stage h1 {
-    font-size: clamp(32px, 4.4vw, 52px);
-  }
-
-  .public-boot-status {
-    margin-top: 22px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .public-boot-image,
-  .public-boot-image-shade,
-  .public-boot-stage .fog-brand-character,
-  .public-boot-status,
-  .public-boot-enter,
-  .public-boot-enter svg {
-    animation: none;
-    transition: none;
-  }
-
-  .public-boot-image,
-  .public-boot-image-shade,
-  .public-boot-stage .fog-brand-character,
-  .public-boot-status,
-  .public-boot-enter,
-  .public-boot-stage,
-  .public-boot-cover.is-entered .public-boot-stage,
-  .public-boot-enter:hover,
-  .public-boot-enter:focus-visible {
-    opacity: 1;
-    transform: none;
-  }
+@media (max-height: 600px) {
+  .public-boot-stage { top: 62%; gap: 9px; }
+  .public-boot-enter { bottom: 0; }
 }
 
 /* Public command palette */
@@ -10277,8 +10073,7 @@ body:has(.public-command-backdrop) {
   cursor: crosshair;
 }
 
-.fog-brand-mark > .fog-brand-text,
-.fog-brand-mark > .fog-brand-characters {
+.fog-brand-mark > .fog-brand-text {
   position: relative;
   z-index: 0;
   grid-area: 1 / 1;
@@ -10314,17 +10109,6 @@ body:has(.public-command-backdrop) {
 
 .fog-brand-mark.is-cleared canvas {
   opacity: 0;
-}
-
-.public-boot-stage .fog-brand-mark {
-  width: fit-content;
-  max-width: 820px;
-  display: inline-grid;
-}
-
-.public-boot-stage .fog-brand-mark > .fog-brand-characters {
-  display: block;
-  white-space: inherit;
 }
 
 .fog-brand-mark.has-cursor {
@@ -10925,4 +10709,17 @@ body:has(.public-command-backdrop) {
   .public-shell--article .post-content h3 {
     font-size: 20px;
   }
+}
+
+@media (max-height: 499px) {
+  .public-boot-stage { top: 52%; gap: 6px; }
+  .public-boot-stage h1 { font-size: 20px; }
+  .public-boot-status { min-height: 32px; padding-block: 5px; }
+  .public-boot-enter { padding-block: 8px; }
+}
+@media (min-height: 500px) and (max-width: 600px) and (max-height: 710px) {
+  .public-boot-stage { top: 62%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .boot-song .card-wave i { animation: none; }
 }
