@@ -5,7 +5,6 @@ import cn.timothy.blog.api.dto.CategoryResponse;
 import cn.timothy.blog.api.dto.PostDetailResponse;
 import cn.timothy.blog.api.dto.PostSummaryResponse;
 import cn.timothy.blog.api.dto.SiteProfileResponse;
-import cn.timothy.blog.api.dto.TagResponse;
 import cn.timothy.blog.service.BlogQueryService;
 import cn.timothy.blog.service.ReadEventService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -63,16 +62,6 @@ public class PublicBlogController {
     @GetMapping("/categories/{slug}/posts")
     List<PostSummaryResponse> categoryPosts(@PathVariable String slug) {
         return queryService.postsByCategory(slug);
-    }
-
-    @GetMapping("/tags")
-    List<TagResponse> tags() {
-        return queryService.tags();
-    }
-
-    @GetMapping("/tags/{slug}/posts")
-    List<PostSummaryResponse> tagPosts(@PathVariable String slug) {
-        return queryService.postsByTag(slug);
     }
 
     @GetMapping("/search")

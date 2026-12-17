@@ -125,7 +125,7 @@ public class SeriesAdminService {
     @Transactional
     public AdminSeriesDetailResponse addChapter(Long seriesId, Long postId) {
         Series series = getSeriesEntity(seriesId);
-        Post post = postRepository.findWithCategoryAndTagsById(postId)
+        Post post = postRepository.findWithCategoryById(postId)
             .orElseThrow(() -> BlogException.badRequest("文章不存在"));
         chapterRepository.findByPostId(postId).ifPresent(existing -> {
             throw BlogException.conflict("文章已属于专栏《" + existing.getSeries().getTitle() + "》");

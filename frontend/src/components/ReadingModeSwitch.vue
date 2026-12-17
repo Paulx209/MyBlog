@@ -1,43 +1,28 @@
 <script setup lang="ts">
-import { CloudRain, SunMedium } from '@lucide/vue'
+import { computed } from 'vue'
 
-import { usePublicTheme } from '@/composables/usePublicTheme'
-import { useReadingMode, type ReadingModeId } from '@/composables/useReadingMode'
+import { useReadingMode } from '@/composables/useReadingMode'
 
-withDefaults(defineProps<{
-  compact?: boolean
-}>(), {
-  compact: false,
-})
-
-const { readingMode, readingModeOptions, setReadingMode } = useReadingMode()
-const { setThemeMode } = usePublicTheme()
-
-function chooseMode(mode: ReadingModeId) {
-  setReadingMode(mode)
-  if (mode === 'rain-night') {
-    setThemeMode('dark')
-  }
-}
+const { readingMode, toggleReadingMode } = useReadingMode()
+const rainEnabled = computed(() => readingMode.value === 'rain-night')
+const accessibleLabel = computed(() => rainEnabled.value ? '关闭 rain mode' : '开启 rain mode')
 </script>
 
 <template>
-  <div class="reading-mode-control" :class="{ 'reading-mode-control--compact': compact }">
-    <span class="reading-mode-label">阅读模式</span>
-    <div class="reading-mode-switch" role="group" aria-label="阅读模式">
-      <button
-        v-for="mode in readingModeOptions"
-        :key="mode.id"
-        type="button"
-        :class="{ active: readingMode === mode.id }"
-        :aria-pressed="readingMode === mode.id"
-        :title="mode.description"
-        @click="chooseMode(mode.id)"
-      >
-        <CloudRain v-if="mode.id === 'rain-night'" :size="14" aria-hidden="true" />
-        <SunMedium v-else :size="14" aria-hidden="true" />
-        <span>{{ mode.label }}</span>
-      </button>
-    </div>
+  <div class="reading-mode-control">
+    <button
+      type="button"
+      class="reading-mode-toggle"
+      :class="{ active: rainEnabled }"
+      :aria-label="accessibleLabel"
+      :aria-pressed="rainEnabled"
+      :title="accessibleLabel"
+      @click="toggleReadingMode"
+    >
+      <span class="reading-mode-toggle-track" aria-hidden="true">
+        <span></span>
+      </span>
+    </button>
+    <span class="reading-mode-label">rain mode</span>
   </div>
 </template>

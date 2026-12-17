@@ -69,7 +69,6 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/series", "/api/series/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/archive").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categories", "/api/categories/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/tags", "/api/tags/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/search").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/site-profile").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/github-projects").permitAll()

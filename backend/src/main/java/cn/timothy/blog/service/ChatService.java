@@ -295,7 +295,7 @@ public class ChatService {
         if (normalized.isBlank()) {
             return null;
         }
-        return postRepository.findWithCategoryAndTagsBySlug(normalized)
+        return postRepository.findWithCategoryBySlug(normalized)
             .filter(post -> post.getStatus() == PostStatus.PUBLISHED)
             .orElseThrow(() -> BlogException.badRequest("关联文章不存在或未发布"));
     }

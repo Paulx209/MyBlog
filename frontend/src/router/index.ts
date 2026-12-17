@@ -77,14 +77,6 @@ const router = createRouter({
           }),
         },
         {
-          path: 'tags',
-          name: 'tags',
-          redirect: (to) => ({
-            name: 'explore',
-            query: { ...to.query, type: 'tag' },
-          }),
-        },
-        {
           path: 'about',
           name: 'about',
           component: AboutView,
@@ -141,15 +133,7 @@ const router = createRouter({
           path: 'categories',
           name: 'admin-categories',
           component: AdminTaxonomyView,
-          props: { type: 'categories' },
           meta: { title: '分类管理' },
-        },
-        {
-          path: 'tags',
-          name: 'admin-tags',
-          component: AdminTaxonomyView,
-          props: { type: 'tags' },
-          meta: { title: '标签管理' },
         },
         {
           path: 'comments',

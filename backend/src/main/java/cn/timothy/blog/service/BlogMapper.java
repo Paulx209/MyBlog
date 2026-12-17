@@ -4,15 +4,11 @@ import cn.timothy.blog.api.dto.CategoryResponse;
 import cn.timothy.blog.api.dto.PostDetailResponse;
 import cn.timothy.blog.api.dto.PostSummaryResponse;
 import cn.timothy.blog.api.dto.SiteProfileResponse;
-import cn.timothy.blog.api.dto.TagResponse;
 import cn.timothy.blog.domain.Category;
 import cn.timothy.blog.domain.Post;
 import cn.timothy.blog.domain.PostStatus;
 import cn.timothy.blog.domain.SiteProfile;
-import cn.timothy.blog.domain.Tag;
 import cn.timothy.blog.repository.PostRepository;
-import java.util.Comparator;
-import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -39,11 +35,6 @@ public class BlogMapper {
         );
     }
 
-    public TagResponse toTagResponse(Tag tag) {
-        long postCount = postRepository.countPublishedByTagId(tag.getId());
-        return new TagResponse(tag.getId(), tag.getName(), tag.getSlug(), postCount);
-    }
-
     public PostSummaryResponse toPostSummary(Post post) {
         return new PostSummaryResponse(
             post.getId(),
@@ -55,8 +46,7 @@ public class BlogMapper {
             post.getPublishedAt(),
             post.getCreatedAt(),
             post.getUpdatedAt(),
-            toCategoryResponse(post.getCategory()),
-            sortedTags(post)
+            toCategoryResponse(post.getCategory())
         );
     }
 
@@ -78,7 +68,6 @@ public class BlogMapper {
             post.getCreatedAt(),
             post.getUpdatedAt(),
             toCategoryResponse(post.getCategory()),
-            sortedTags(post),
             seriesContext
         );
     }
@@ -103,12 +92,5 @@ public class BlogMapper {
             profile.getTwitterUrl(),
             profile.getRssUrl()
         );
-    }
-
-    private List<TagResponse> sortedTags(Post post) {
-        return post.getTags().stream()
-            .sorted(Comparator.comparing(Tag::getName))
-            .map(this::toTagResponse)
-            .toList();
     }
 }

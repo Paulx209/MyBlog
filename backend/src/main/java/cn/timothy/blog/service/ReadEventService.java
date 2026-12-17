@@ -52,7 +52,7 @@ public class ReadEventService {
 
     @Transactional
     public boolean recordPublishedPostView(String slug, String ipAddress, String userAgent) {
-        Post post = postRepository.findWithCategoryAndTagsBySlug(slug)
+        Post post = postRepository.findWithCategoryBySlug(slug)
             .filter(candidate -> candidate.getStatus() == PostStatus.PUBLISHED)
             .orElse(null);
         if (post == null) {

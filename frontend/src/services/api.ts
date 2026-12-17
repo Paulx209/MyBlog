@@ -21,13 +21,6 @@ export interface CategoryResponse {
   postCount: number
 }
 
-export interface TagResponse {
-  id: number
-  name: string
-  slug: string
-  postCount: number
-}
-
 export interface PostSummaryResponse {
   id: number
   title: string
@@ -39,7 +32,6 @@ export interface PostSummaryResponse {
   createdAt?: string | null
   updatedAt?: string | null
   category?: CategoryResponse | null
-  tags: TagResponse[]
 }
 
 export interface PostDetailResponse extends PostSummaryResponse {
@@ -77,7 +69,6 @@ export interface SeriesSummaryResponse {
   coverUrl?: string | null
   progressStatus: SeriesProgressStatus
   chapterCount: number
-  chapterSlugs: string[]
   updatedAt?: string | null
 }
 
@@ -139,7 +130,6 @@ export interface PostRequest {
   status: PostStatus
   commentsEnabled: boolean
   categoryId?: number | null
-  tagIds: number[]
 }
 
 export interface CategoryRequest {
@@ -147,11 +137,6 @@ export interface CategoryRequest {
   slug: string
   icon?: string
   description?: string
-}
-
-export interface TagRequest {
-  name: string
-  slug: string
 }
 
 export interface SiteProfileResponse {
@@ -643,12 +628,6 @@ export const api = {
   publicCategoryPosts(slug: string) {
     return request<PostSummaryResponse[]>(`/api/categories/${slug}/posts`)
   },
-  publicTags() {
-    return sharedPublicRequest<TagResponse[]>('/api/tags')
-  },
-  publicTagPosts(slug: string) {
-    return request<PostSummaryResponse[]>(`/api/tags/${slug}/posts`)
-  },
   publicSearch(query: string) {
     return request<PostSummaryResponse[]>(`/api/search?q=${encodeURIComponent(query)}`)
   },
@@ -828,15 +807,6 @@ export const api = {
   },
   createCategory(body: CategoryRequest) {
     return request<CategoryResponse>('/api/admin/categories', {
-      method: 'POST',
-      body: jsonBody(body),
-    })
-  },
-  tags() {
-    return request<TagResponse[]>('/api/admin/tags')
-  },
-  createTag(body: TagRequest) {
-    return request<TagResponse>('/api/admin/tags', {
       method: 'POST',
       body: jsonBody(body),
     })

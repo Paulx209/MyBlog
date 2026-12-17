@@ -8,7 +8,6 @@ import PublicBootCover from '@/components/PublicBootCover.vue'
 import GitHubMark from '@/components/GitHubMark.vue'
 import PublicCommandPalette from '@/components/PublicCommandPalette.vue'
 import RainReadingBackdrop from '@/components/RainReadingBackdrop.vue'
-import ReadingModeSwitch from '@/components/ReadingModeSwitch.vue'
 import homeAmbientImageUrl from '@/assets/home-coder-studio.png'
 import { usePublicTheme, type PublicThemeMode } from '@/composables/usePublicTheme'
 import { useReadingMode } from '@/composables/useReadingMode'
@@ -19,7 +18,6 @@ import {
   type PostSummaryResponse,
   type PresenceStatusResponse,
   type SiteProfileResponse,
-  type TagResponse,
 } from '@/services/api'
 import { setPageMeta } from '@/services/seo'
 
@@ -29,7 +27,6 @@ const BOOT_SESSION_KEY = 'taoge-blog-home-boot-seen'
 const profile = ref<SiteProfileResponse | null>(null)
 const posts = ref<PostSummaryResponse[]>([])
 const categories = ref<CategoryResponse[]>([])
-const tags = ref<TagResponse[]>([])
 const commandOpen = ref(false)
 const themeOpen = ref(false)
 const themeTrigger = ref<HTMLButtonElement | null>(null)
@@ -56,7 +53,7 @@ const {
   setCustomAccent,
   resetArticleCoverAccent,
 } = usePublicTheme()
-const { readingMode, setReadingMode } = useReadingMode()
+const { readingMode } = useReadingMode()
 
 const navItems = [
   { label: '首页', to: '/' },
@@ -210,9 +207,6 @@ function handleThemeFocusOut() {
 }
 
 function chooseThemeMode(mode: PublicThemeMode) {
-  if (mode === 'light' && readingMode.value === 'rain-night') {
-    setReadingMode('default')
-  }
   setThemeMode(mode)
 }
 
@@ -251,8 +245,8 @@ function routeMeta() {
   }
   const routeDescriptions: Record<string, string> = {
     series: '按章节阅读完整的专题与系列文章。',
-    'series-detail': '浏览专栏目录与章节阅读进度。',
-    explore: '按分类与标签探索博客内容。',
+    'series-detail': '浏览专栏目录与章节内容。',
+    explore: '按分类探索博客内容。',
     projects: '查看作者持续维护的 GitHub 项目。',
     about: '关于作者和这个博客。',
     'not-found': '当前访问的页面不存在或已经移动。',
@@ -287,11 +281,10 @@ onMounted(async () => {
   window.addEventListener('keydown', handleBootKeydown)
   window.addEventListener('keydown', handleCommandShortcut)
   syncBootCoverForRoute()
-  const [profileResult, postResult, categoryResult, tagResult] = await Promise.allSettled([
+  const [profileResult, postResult, categoryResult] = await Promise.allSettled([
     api.publicSiteProfile(),
     api.publicPosts(),
     api.publicCategories(),
-    api.publicTags(),
   ])
   if (profileResult.status === 'fulfilled') {
     profile.value = profileResult.value
@@ -301,9 +294,6 @@ onMounted(async () => {
   }
   if (categoryResult.status === 'fulfilled') {
     categories.value = categoryResult.value
-  }
-  if (tagResult.status === 'fulfilled') {
-    tags.value = tagResult.value
   }
   routeMeta()
 })
@@ -382,10 +372,6 @@ onBeforeUnmount(() => {
           <dt>{{ categories.length }}</dt>
           <dd>分类</dd>
         </div>
-        <div>
-          <dt>{{ tags.length }}</dt>
-          <dd>标签</dd>
-        </div>
       </dl>
 
       <nav class="public-side-nav" aria-label="前台导航">
@@ -454,7 +440,6 @@ onBeforeUnmount(() => {
                   <span>暗色</span>
                 </button>
               </div>
-              <ReadingModeSwitch v-if="isArticleRoute" compact />
               <div class="theme-swatches" role="group" aria-label="强调色">
                 <button
                   v-for="preset in accentPresets"

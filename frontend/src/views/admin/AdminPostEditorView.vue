@@ -30,7 +30,6 @@ import {
   ApiError,
   type CategoryResponse,
   type PostRequest,
-  type TagResponse,
 } from '@/services/api'
 import {
   importMarkdownFile,
@@ -43,7 +42,6 @@ const route = useRoute()
 const router = useRouter()
 
 const categories = ref<CategoryResponse[]>([])
-const tags = ref<TagResponse[]>([])
 const loading = ref(true)
 const loadError = ref('')
 const saving = ref(false)
@@ -61,8 +59,6 @@ const markdownImportInput = ref<HTMLInputElement | null>(null)
 const markdownTipsOpen = ref(false)
 const publishDialogOpen = ref(false)
 const dialogErrorMessage = ref('')
-const tagInput = ref('')
-const creatingTag = ref(false)
 const hydrated = ref(false)
 const cleanSignature = ref('')
 const publishDialogRef = ref<HTMLFormElement | null>(null)
@@ -121,7 +117,6 @@ const form = reactive<PostRequest>({
   status: 'DRAFT',
   commentsEnabled: false,
   categoryId: null,
-  tagIds: [],
 })
 
 const md = new MarkdownIt({
@@ -139,15 +134,6 @@ const lineNumbers = computed(() => Array.from({ length: lineCount.value }, (_, i
 const coverPreview = computed(() => form.coverUrl?.trim() || '')
 const dialogTitle = computed(() => pendingStatus.value === 'PUBLISHED' ? '发布文章' : '保存草稿')
 const dialogActionText = computed(() => pendingStatus.value === 'PUBLISHED' ? '确认发布' : '保存草稿')
-const selectedTags = computed(() =>
-  form.tagIds.reduce<TagResponse[]>((selected, tagId) => {
-    const tag = tags.value.find((item) => item.id === tagId)
-    if (tag) {
-      selected.push(tag)
-    }
-    return selected
-  }, []),
-)
 const isDirty = computed(() => hydrated.value && draftSignature() !== cleanSignature.value)
 const saveStateText = computed(() => {
   if (saving.value) {
@@ -179,9 +165,7 @@ async function load() {
   loadError.value = ''
   hydrated.value = false
   try {
-    const [categoryData, tagData] = await Promise.all([api.categories(), api.tags()])
-    categories.value = categoryData
-    tags.value = tagData
+    categories.value = await api.categories()
 
     if (isEditing.value) {
       const post = await api.post(postId.value)
@@ -194,7 +178,6 @@ async function load() {
         status: post.status,
         commentsEnabled: post.commentsEnabled,
         categoryId: post.category?.id ?? null,
-        tagIds: post.tags.map((tag) => tag.id),
       })
     }
     markClean()
@@ -215,8 +198,6 @@ function draftSignature() {
     status: form.status,
     commentsEnabled: form.commentsEnabled,
     categoryId: form.categoryId,
-    tagIds: [...form.tagIds].sort((left, right) => left - right),
-    pendingTag: tagInput.value.trim(),
   })
 }
 
@@ -230,12 +211,6 @@ function makeSlug() {
     return
   }
   form.slug = slugify(form.title)
-}
-
-function selectTag(tagId: number) {
-  if (!form.tagIds.includes(tagId)) {
-    form.tagIds.push(tagId)
-  }
 }
 
 function chooseMarkdownImport() {
@@ -264,13 +239,11 @@ async function handleMarkdownImport(event: Event) {
   try {
     const result = await importMarkdownFile(file, {
       categories: categories.value,
-      tags: tags.value,
     })
     Object.assign(form, {
       ...result.draft,
       status: 'DRAFT' as const,
     })
-    tagInput.value = ''
     coverFailed.value = false
     importedMarkdownName.value = file.name
     markdownImportWarnings.value = result.warnings
@@ -284,83 +257,6 @@ async function handleMarkdownImport(event: Event) {
       : 'Markdown 导入失败，请检查文件后重试。'
   } finally {
     importingMarkdown.value = false
-  }
-}
-
-function removeTag(tagId: number) {
-  form.tagIds = form.tagIds.filter((id) => id !== tagId)
-}
-
-function removeLastTagOnBackspace() {
-  if (!tagInput.value && form.tagIds.length > 0) {
-    form.tagIds = form.tagIds.slice(0, -1)
-  }
-}
-
-function syncTagInputValue(event: Event) {
-  if (event.target instanceof HTMLInputElement) {
-    tagInput.value = event.target.value
-  }
-}
-
-function preventTagFormSubmit(event: KeyboardEvent) {
-  if (!event.isComposing) {
-    event.preventDefault()
-  }
-}
-
-async function handleTagEnter(event: KeyboardEvent) {
-  event.preventDefault()
-  await nextTick()
-  syncTagInputValue(event)
-  await commitTagInput()
-}
-
-async function commitTagInput() {
-  if (creatingTag.value) {
-    return false
-  }
-
-  const name = tagInput.value.trim()
-  if (!name) {
-    return true
-  }
-
-  const slug = slugify(name) || `tag-${Date.now()}`
-  const existing = tags.value.find(
-    (tag) => tag.name.toLowerCase() === name.toLowerCase() || tag.slug.toLowerCase() === slug.toLowerCase(),
-  )
-  if (existing) {
-    selectTag(existing.id)
-    tagInput.value = ''
-    return true
-  }
-
-  creatingTag.value = true
-  dialogErrorMessage.value = ''
-  try {
-    const created = await api.createTag({ name, slug })
-    tags.value = [...tags.value, created].sort((left, right) => left.name.localeCompare(right.name, 'zh-CN'))
-    selectTag(created.id)
-    tagInput.value = ''
-    return true
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 409) {
-      const refreshedTags = await api.tags()
-      tags.value = refreshedTags
-      const refreshed = refreshedTags.find(
-        (tag) => tag.name.toLowerCase() === name.toLowerCase() || tag.slug.toLowerCase() === slug.toLowerCase(),
-      )
-      if (refreshed) {
-        selectTag(refreshed.id)
-        tagInput.value = ''
-        return true
-      }
-    }
-    dialogErrorMessage.value = error instanceof ApiError ? error.message : '标签创建失败'
-    return false
-  } finally {
-    creatingTag.value = false
   }
 }
 
@@ -413,10 +309,6 @@ async function submitPostDialog() {
   if (!form.slug) {
     makeSlug()
   }
-  if (!(await commitTagInput())) {
-    return
-  }
-
   form.title = form.title.trim()
   form.slug = form.slug.trim()
   if (!form.title) {
@@ -458,7 +350,6 @@ async function persistPost(status: SaveStatus) {
       status: saved.status,
       commentsEnabled: saved.commentsEnabled,
       categoryId: saved.category?.id ?? null,
-      tagIds: saved.tags.map((tag) => tag.id),
     })
     markClean()
     message.value = status === 'PUBLISHED' ? '文章已发布' : '草稿已保存'
@@ -1188,38 +1079,6 @@ onBeforeUnmount(() => {
               </option>
             </select>
           </label>
-          <div class="publish-dialog-field tag-entry-field">
-            <span>标签</span>
-            <div class="tag-entry-control">
-              <div class="tag-chip-list" aria-label="已选标签">
-                <button
-                  v-for="tag in selectedTags"
-                  :key="tag.id"
-                  class="tag-chip"
-                  type="button"
-                  :aria-label="`移除标签 ${tag.name}`"
-                  @click="removeTag(tag.id)"
-                >
-                  {{ tag.name }}
-                  <X :size="14" />
-                </button>
-                <input
-                  v-model="tagInput"
-                  name="tagInput"
-                  autocomplete="off"
-                  :disabled="creatingTag"
-                  placeholder="输入标签后按回车添加…"
-                  aria-label="输入标签后按回车添加"
-                  @input="syncTagInputValue"
-                  @compositionend="syncTagInputValue"
-                  @keydown.enter="preventTagFormSubmit"
-                  @keyup.enter="handleTagEnter"
-                  @keydown.backspace="removeLastTagOnBackspace"
-                />
-              </div>
-              <LoaderCircle v-if="creatingTag" :size="17" class="spin tag-entry-spinner" />
-            </div>
-          </div>
         </div>
 
         <footer class="publish-dialog-actions">

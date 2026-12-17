@@ -2,35 +2,19 @@ import { ref } from 'vue'
 
 export type ReadingModeId = 'default' | 'rain-night'
 
-export interface ReadingModeOption {
-  id: ReadingModeId
-  label: string
-  description: string
-}
-
 const STORAGE_KEY = 'taoge-blog-reading-mode-v1'
-
-export const readingModeOptions = [
-  {
-    id: 'default',
-    label: '原生',
-    description: '沿用当前主题，保留最安静的阅读环境',
-  },
-  {
-    id: 'rain-night',
-    label: '雨夜',
-    description: '进入低照度的玻璃雨夜氛围',
-  },
-] as const satisfies readonly ReadingModeOption[]
-
 const readingMode = ref<ReadingModeId>(readSavedMode())
 
 export function useReadingMode() {
   return {
     readingMode,
-    readingModeOptions,
     setReadingMode,
+    toggleReadingMode,
   }
+}
+
+function toggleReadingMode() {
+  setReadingMode(readingMode.value === 'rain-night' ? 'default' : 'rain-night')
 }
 
 function setReadingMode(mode: ReadingModeId) {

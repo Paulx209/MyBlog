@@ -91,7 +91,7 @@ const commandGroups = computed(() => {
     routeCommand('home', '首页', ['home', '主页', '卡片'], Home, '/'),
     routeCommand('timeline', '时间线', ['archive', '归档', '时间线'], Sprout, '/?view=timeline'),
     routeCommand('series', '专栏', ['series', '系列', '章节'], BookOpen, '/series'),
-    routeCommand('explore', '探索', ['explore', '分类', '标签'], Compass, '/explore'),
+    routeCommand('explore', '探索', ['explore', '分类'], Compass, '/explore'),
     routeCommand('projects', '项目', ['projects', 'github', '开源', '仓库'], FolderGit2, '/projects'),
     routeCommand('about', '关于', ['about', '作者'], UserRound, '/about'),
     {
@@ -322,7 +322,6 @@ function postMeta(post: PostSummaryResponse) {
   return [
     formatDate(postDate(post)),
     post.category?.name,
-    post.tags.slice(0, 2).map((tag) => tag.name).join(' / '),
   ].filter(Boolean).join(' · ')
 }
 

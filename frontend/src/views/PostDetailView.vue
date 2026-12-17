@@ -1,13 +1,11 @@
 <script setup lang="ts">
 import MarkdownIt from 'markdown-it'
-import { ArrowLeft, ArrowRight, Bookmark, BookOpen, CalendarDays, CheckCircle2, Clock, FolderOpen, ListTree, RotateCcw, X } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, Clock, FolderOpen, ListTree, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 
 import PostComments from '@/components/PostComments.vue'
-import ReadingCup from '@/components/ReadingCup.vue'
 import ReadingModeSwitch from '@/components/ReadingModeSwitch.vue'
-import { useReadingState } from '@/composables/useReadingState'
 import { DEFAULT_SITE_PROFILE } from '@/config/site'
 import {
   api,
@@ -43,14 +41,8 @@ const lightboxImage = ref<LightboxImage | null>(null)
 const lightboxCloseRef = ref<HTMLButtonElement | null>(null)
 const lightboxReturnFocus = ref<HTMLElement | null>(null)
 const postContentRef = ref<HTMLElement | null>(null)
-const liveReadingProgress = ref(0)
-const cupPouring = ref(false)
 let headingObserver: IntersectionObserver | null = null
-let readingProgressTimer: number | undefined
-let cupSettleTimer: number | undefined
-let readingProgressFrame: number | undefined
 let loadRequestId = 0
-const { progressFor, isSaved, isRead, updateProgress, toggleSaved, markRead } = useReadingState()
 
 const md = new MarkdownIt({
   html: false,
@@ -78,20 +70,6 @@ const renderedContent = computed(() => renderMarkdown(cleanMarkdown.value))
 const html = computed(() => renderedContent.value.html)
 const tocItems = computed(() => renderedContent.value.toc)
 const minutes = computed(() => readingMinutes(cleanMarkdown.value))
-const storedReadingProgress = computed(() => (post.value ? progressFor(post.value.slug) : 0))
-const currentReadingProgress = computed(() => Math.round(Math.max(storedReadingProgress.value, liveReadingProgress.value)))
-const currentPostSaved = computed(() => (post.value ? isSaved(post.value.slug) : false))
-const currentPostRead = computed(() => currentReadingProgress.value >= 95 || (post.value ? isRead(post.value.slug) : false))
-const canContinueReading = computed(() => currentReadingProgress.value >= 5 && currentReadingProgress.value < 95)
-const cupStatusText = computed(() => {
-  if (currentPostRead.value) {
-    return '本篇已读完'
-  }
-  if (cupPouring.value) {
-    return '正在注入进度'
-  }
-  return currentReadingProgress.value > 0 ? '继续阅读' : '开始阅读'
-})
 
 function normalizeText(value: string) {
   return value.replace(/\s+/g, ' ').trim().toLowerCase()
@@ -248,84 +226,6 @@ function handleTocLinkClick(event: MouseEvent, id: string) {
   scrollToHeading(id)
 }
 
-function getCurrentArticleProgress() {
-  const element = postContentRef.value
-  if (!element) {
-    return 0
-  }
-
-  const pageBottom = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
-  const start = Math.max(element.offsetTop - window.innerHeight * 0.45, 0)
-  const end = Math.max(pageBottom, start + 1)
-  const current = Math.min(Math.max(window.scrollY - start, 0), end - start)
-  return Math.min(100, (current / (end - start)) * 100)
-}
-
-function persistCurrentReadingProgress() {
-  if (!post.value) {
-    return
-  }
-  const nextProgress = Math.max(liveReadingProgress.value, getCurrentArticleProgress())
-  liveReadingProgress.value = nextProgress
-  updateProgress(post.value.slug, nextProgress)
-}
-
-function showCupPouring() {
-  cupPouring.value = true
-  window.clearTimeout(cupSettleTimer)
-  cupSettleTimer = window.setTimeout(() => {
-    cupPouring.value = false
-  }, 460)
-}
-
-function updateLiveReadingProgress() {
-  readingProgressFrame = undefined
-  const nextProgress = getCurrentArticleProgress()
-  if (nextProgress <= liveReadingProgress.value + 0.2) {
-    return
-  }
-  liveReadingProgress.value = nextProgress
-  showCupPouring()
-}
-
-function handleReadingScroll() {
-  if (readingProgressFrame === undefined) {
-    readingProgressFrame = window.requestAnimationFrame(updateLiveReadingProgress)
-  }
-  window.clearTimeout(readingProgressTimer)
-  readingProgressTimer = window.setTimeout(persistCurrentReadingProgress, 120)
-}
-
-function toggleCurrentSaved() {
-  if (post.value) {
-    toggleSaved(post.value.slug)
-  }
-}
-
-function markCurrentPostRead() {
-  if (post.value) {
-    liveReadingProgress.value = 100
-    markRead(post.value.slug)
-    showCupPouring()
-  }
-}
-
-function continueReading() {
-  const element = postContentRef.value
-  if (!element) {
-    return
-  }
-
-  const pageBottom = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
-  const start = Math.max(element.offsetTop - window.innerHeight * 0.45, 0)
-  const end = Math.max(pageBottom, start + 1)
-  const targetTop = start + ((end - start) * currentReadingProgress.value) / 100
-  window.scrollTo({
-    top: Math.max(targetTop, 0),
-    behavior: preferredScrollBehavior(),
-  })
-}
-
 function openLightboxFromEvent(event: MouseEvent | KeyboardEvent) {
   const target = event.target
   if (!(target instanceof HTMLImageElement)) {
@@ -367,13 +267,6 @@ function handleKeydown(event: KeyboardEvent) {
 async function load() {
   const requestId = ++loadRequestId
   const slug = String(route.params.slug)
-  liveReadingProgress.value = 0
-  cupPouring.value = false
-  window.clearTimeout(cupSettleTimer)
-  if (readingProgressFrame !== undefined) {
-    window.cancelAnimationFrame(readingProgressFrame)
-    readingProgressFrame = undefined
-  }
   loading.value = true
   missing.value = false
   loadError.value = ''
@@ -389,7 +282,6 @@ async function load() {
       return
     }
     post.value = postData
-    liveReadingProgress.value = progressFor(postData.slug)
     profile.value = profileData
     setArticleMeta(postData)
     await nextTick()
@@ -397,12 +289,9 @@ async function load() {
       return
     }
     setupHeadingObserver()
-    persistCurrentReadingProgress()
     const hashHeadingId = decodeHashId(route.hash)
     if (hashHeadingId) {
       scrollToHeading(hashHeadingId, false)
-    } else if (route.query.resume === '1' && progressFor(postData.slug) >= 5) {
-      window.requestAnimationFrame(continueReading)
     }
   } catch (error) {
     if (requestId !== loadRequestId) {
@@ -424,21 +313,13 @@ async function load() {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown)
-  window.addEventListener('scroll', handleReadingScroll, { passive: true })
   void load()
 })
 
 onBeforeUnmount(() => {
-  persistCurrentReadingProgress()
   loadRequestId += 1
-  window.clearTimeout(readingProgressTimer)
-  window.clearTimeout(cupSettleTimer)
-  if (readingProgressFrame !== undefined) {
-    window.cancelAnimationFrame(readingProgressFrame)
-  }
   headingObserver?.disconnect()
   window.removeEventListener('keydown', handleKeydown)
-  window.removeEventListener('scroll', handleReadingScroll)
 })
 
 watch(() => route.params.slug, load)
@@ -500,47 +381,8 @@ watch(
       </section>
 
       <aside class="article-side-rail" aria-label="文章辅助信息">
-        <section class="reading-state-rail reading-cup-rail" aria-labelledby="reading-state-heading">
-          <div class="rail-card-heading">
-            <span class="reading-cup-label-mark" aria-hidden="true"></span>
-            <h2 id="reading-state-heading">阅读杯</h2>
-          </div>
-          <div class="reading-cup-rail-visual">
-            <ReadingCup
-              :progress="currentReadingProgress"
-              size="rail"
-              :pouring="cupPouring"
-              show-value
-            />
-            <p aria-live="polite">{{ cupStatusText }}</p>
-          </div>
+        <section class="reading-mode-rail" aria-label="rain mode">
           <ReadingModeSwitch />
-          <div class="reading-actions">
-            <button
-              type="button"
-              class="reading-action-button"
-              :class="{ active: currentPostSaved }"
-              :aria-pressed="currentPostSaved"
-              @click="toggleCurrentSaved"
-            >
-              <Bookmark :size="15" aria-hidden="true" />
-              <span>{{ currentPostSaved ? '已稍后读' : '稍后读' }}</span>
-            </button>
-            <button
-              type="button"
-              class="reading-action-button"
-              :class="{ active: currentPostRead }"
-              :aria-pressed="currentPostRead"
-              @click="markCurrentPostRead"
-            >
-              <CheckCircle2 :size="15" aria-hidden="true" />
-              <span>{{ currentPostRead ? '已读' : '标记已读' }}</span>
-            </button>
-            <button v-if="canContinueReading" type="button" class="reading-action-button" @click="continueReading">
-              <RotateCcw :size="15" aria-hidden="true" />
-              <span>继续阅读</span>
-            </button>
-          </div>
         </section>
 
         <section v-if="tocItems.length" class="article-toc-card" :class="{ open: tocOpen }" aria-labelledby="article-toc-heading">

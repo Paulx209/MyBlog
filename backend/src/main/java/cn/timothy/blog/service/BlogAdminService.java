@@ -7,21 +7,15 @@ import cn.timothy.blog.api.dto.PostRequest;
 import cn.timothy.blog.api.dto.PostSummaryResponse;
 import cn.timothy.blog.api.dto.SiteProfileRequest;
 import cn.timothy.blog.api.dto.SiteProfileResponse;
-import cn.timothy.blog.api.dto.TagRequest;
-import cn.timothy.blog.api.dto.TagResponse;
 import cn.timothy.blog.domain.Category;
 import cn.timothy.blog.domain.Post;
 import cn.timothy.blog.domain.PostStatus;
 import cn.timothy.blog.domain.SiteProfile;
-import cn.timothy.blog.domain.Tag;
 import cn.timothy.blog.repository.CategoryRepository;
 import cn.timothy.blog.repository.PostRepository;
 import cn.timothy.blog.repository.SiteProfileRepository;
-import cn.timothy.blog.repository.TagRepository;
 import java.time.LocalDateTime;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +25,6 @@ public class BlogAdminService {
 
     private final PostRepository postRepository;
     private final CategoryRepository categoryRepository;
-    private final TagRepository tagRepository;
     private final SiteProfileRepository siteProfileRepository;
     private final BlogMapper mapper;
     private final ActivityLogService activityLogService;
@@ -40,7 +33,6 @@ public class BlogAdminService {
     public BlogAdminService(
         PostRepository postRepository,
         CategoryRepository categoryRepository,
-        TagRepository tagRepository,
         SiteProfileRepository siteProfileRepository,
         BlogMapper mapper,
         ActivityLogService activityLogService,
@@ -48,7 +40,6 @@ public class BlogAdminService {
     ) {
         this.postRepository = postRepository;
         this.categoryRepository = categoryRepository;
-        this.tagRepository = tagRepository;
         this.siteProfileRepository = siteProfileRepository;
         this.mapper = mapper;
         this.activityLogService = activityLogService;
@@ -165,38 +156,6 @@ public class BlogAdminService {
     }
 
     @Transactional(readOnly = true)
-    public List<TagResponse> listTags() {
-        return tagRepository.findAllByOrderByNameAsc().stream()
-            .map(mapper::toTagResponse)
-            .toList();
-    }
-
-    @Transactional
-    public TagResponse createTag(TagRequest request) {
-        ensureTagAvailable(request.name(), request.slug(), null);
-        Tag tag = new Tag();
-        applyTagRequest(tag, request);
-        return mapper.toTagResponse(tagRepository.save(tag));
-    }
-
-    @Transactional
-    public TagResponse updateTag(Long id, TagRequest request) {
-        Tag tag = tagRepository.findById(id)
-            .orElseThrow(() -> BlogException.notFound("标签不存在"));
-        ensureTagAvailable(request.name(), request.slug(), id);
-        applyTagRequest(tag, request);
-        return mapper.toTagResponse(tagRepository.save(tag));
-    }
-
-    @Transactional
-    public void deleteTag(Long id) {
-        if (!tagRepository.existsById(id)) {
-            throw BlogException.notFound("标签不存在");
-        }
-        tagRepository.deleteById(id);
-    }
-
-    @Transactional(readOnly = true)
     public SiteProfileResponse getSiteProfile() {
         return siteProfileRepository.findFirstByOrderByIdAsc()
             .map(mapper::toSiteProfileResponse)
@@ -223,7 +182,7 @@ public class BlogAdminService {
     }
 
     private Post getPostWithRelations(Long id) {
-        return postRepository.findWithCategoryAndTagsById(id)
+        return postRepository.findWithCategoryById(id)
             .orElseThrow(() -> BlogException.notFound("文章不存在"));
     }
 
@@ -247,7 +206,6 @@ public class BlogAdminService {
             post.setPublishedAt(null);
         }
         post.setCategory(resolveCategory(request.categoryId()));
-        post.setTags(resolveTags(request.tagIds()));
     }
 
     private Category resolveCategory(Long categoryId) {
@@ -258,17 +216,6 @@ public class BlogAdminService {
             .orElseThrow(() -> BlogException.badRequest("分类不存在"));
     }
 
-    private Set<Tag> resolveTags(List<Long> tagIds) {
-        if (tagIds == null || tagIds.isEmpty()) {
-            return new LinkedHashSet<>();
-        }
-        List<Tag> tags = tagRepository.findAllById(tagIds);
-        if (tags.size() != new LinkedHashSet<>(tagIds).size()) {
-            throw BlogException.badRequest("部分标签不存在");
-        }
-        return new LinkedHashSet<>(tags);
-    }
-
     private void applyCategoryRequest(Category category, CategoryRequest request) {
         category.setName(request.name());
         category.setSlug(request.slug());
@@ -276,13 +223,8 @@ public class BlogAdminService {
         category.setDescription(request.description());
     }
 
-    private void applyTagRequest(Tag tag, TagRequest request) {
-        tag.setName(request.name());
-        tag.setSlug(request.slug());
-    }
-
     private void ensurePostSlugAvailable(String slug, Long currentId) {
-        postRepository.findWithCategoryAndTagsBySlug(slug)
+        postRepository.findWithCategoryBySlug(slug)
             .filter(post -> currentId == null || !post.getId().equals(currentId))
             .ifPresent(post -> {
                 throw BlogException.conflict("文章 slug 已存在");
@@ -299,19 +241,6 @@ public class BlogAdminService {
             .filter(category -> currentId == null || !category.getId().equals(currentId))
             .ifPresent(category -> {
                 throw BlogException.conflict("分类 slug 已存在");
-            });
-    }
-
-    private void ensureTagAvailable(String name, String slug, Long currentId) {
-        tagRepository.findByName(name)
-            .filter(tag -> currentId == null || !tag.getId().equals(currentId))
-            .ifPresent(tag -> {
-                throw BlogException.conflict("标签名称已存在");
-            });
-        tagRepository.findBySlug(slug)
-            .filter(tag -> currentId == null || !tag.getId().equals(currentId))
-            .ifPresent(tag -> {
-                throw BlogException.conflict("标签 slug 已存在");
             });
     }
 }

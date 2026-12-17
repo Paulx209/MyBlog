@@ -10,7 +10,6 @@ import {
   LogOut,
   MessageCircle,
   MessagesSquare,
-  Tags,
 } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
@@ -33,7 +32,6 @@ const navGroups = [
       { label: '文章管理', to: '/admin/posts', icon: FilePenLine },
       { label: '专栏管理', to: '/admin/series', icon: LibraryBig },
       { label: '分类管理', to: '/admin/categories', icon: FolderOpen },
-      { label: '标签管理', to: '/admin/tags', icon: Tags },
       { label: '评论管理', to: '/admin/comments', icon: MessageCircle },
       { label: '消息中心', to: '/admin/messages', icon: MessagesSquare },
     ],

@@ -12,10 +12,6 @@ const context = {
   categories: [
     { id: 1, name: 'Java 手记', slug: 'java-notes', postCount: 2 },
   ],
-  tags: [
-    { id: 2, name: 'Vue', slug: 'vue', postCount: 1 },
-    { id: 3, name: 'Spring Boot', slug: 'spring-boot', postCount: 1 },
-  ],
 }
 
 describe('parseMarkdownArticle', () => {
@@ -43,10 +39,8 @@ customField: kept elsewhere
       contentMarkdown: '# 导入测试\n\n![本地图片](./images/demo.png)\n',
       coverUrl: 'https://example.com/cover.png',
       categoryId: 1,
-      tagIds: [2],
     })
     expect(result.warnings.map((warning) => warning.code)).toEqual([
-      'UNKNOWN_TAGS',
       'LOCAL_IMAGES',
       'IGNORED_PUBLISHING_FIELDS',
       'UNKNOWN_FIELDS',
@@ -76,10 +70,9 @@ customField: kept elsewhere
   })
 
   it('preserves body line endings and falls through empty aliases', () => {
-    const result = parseMarkdownArticle('---\r\nsummary: ""\r\ndescription: 回退摘要\r\ntags: []\r\ntag: Vue\r\n---\r\n# 标题\r\n\r\n正文\r\n', 'post.md', context)
+    const result = parseMarkdownArticle('---\r\nsummary: ""\r\ndescription: 回退摘要\r\n---\r\n# 标题\r\n\r\n正文\r\n', 'post.md', context)
 
     expect(result.draft.summary).toBe('回退摘要')
-    expect(result.draft.tagIds).toEqual([2])
     expect(result.draft.contentMarkdown).toBe('# 标题\r\n\r\n正文\r\n')
   })
 
