@@ -39,6 +39,10 @@ public class BlogException extends RuntimeException {
         return new BlogException(HttpStatus.BAD_REQUEST, "BAD_REQUEST", message);
     }
 
+    public static BlogException badRequest(String code, String message) {
+        return new BlogException(HttpStatus.BAD_REQUEST, code, message);
+    }
+
     public static BlogException tooManyRequests(String message) {
         return new BlogException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", message);
     }

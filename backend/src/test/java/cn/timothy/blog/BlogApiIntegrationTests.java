@@ -68,6 +68,15 @@ class BlogApiIntegrationTests {
             .andExpect(jsonPath("$.checks.storage").value("up"));
     }
 
+    @Test
+    void externalFeishuImportHasNoHandlersByDefault() {
+        List<String> registeredPaths = requestMappingHandlerMapping.getHandlerMethods().keySet().stream()
+            .flatMap(mapping -> mapping.getPatternValues().stream())
+            .toList();
+        org.assertj.core.api.Assertions.assertThat(registeredPaths)
+            .doesNotContain("/api/admin/import/feishu/preview", "/api/admin/import/feishu/confirm");
+    }
+
     @BeforeEach
     @AfterEach
     void cleanGeneratedPosts() {

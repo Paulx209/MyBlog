@@ -71,3 +71,7 @@ blog:
     trust-forwarded-headers: false
     request-id-header: X-Request-Id
     max-user-agent-length: 160
+  feishu:
+    public-doc-endpoint: https://feishu.cn/doc-api/raw
+    image-download-timeout-seconds: 15
+    document-fetch-timeout-seconds: 30

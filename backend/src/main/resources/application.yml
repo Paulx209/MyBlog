@@ -61,6 +61,8 @@ blog:
     bucket: ${BLOG_BOS_BUCKET:}
     public-base-url: ${BLOG_BOS_PUBLIC_BASE_URL:}
     key-prefix: ${BLOG_BOS_KEY_PREFIX:blog-images}
+  feishu:
+    enabled: ${BLOG_FEISHU_ENABLED:false}
   presence:
     offline-threshold-minutes: ${BLOG_PRESENCE_OFFLINE_THRESHOLD_MINUTES:3}
     viewer-window-minutes: ${BLOG_PRESENCE_VIEWER_WINDOW_MINUTES:5}
