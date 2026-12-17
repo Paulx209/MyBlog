@@ -2,6 +2,8 @@
 import '@fontsource/caveat/latin-600.css'
 import { ArrowUpRight, BookOpen, Hand, Mail, MapPin, Rss, Send, UsersRound } from '@lucide/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import KeepsakeAlbum from '@/components/KeepsakeAlbum.vue'
+import { visit } from '@/services/keepsakes'
 import CardActivity from '@/components/CardActivity.vue'
 import CardJournal from '@/components/CardJournal.vue'
 import CardClock from '@/components/CardClock.vue'
@@ -28,6 +30,7 @@ const days = ref(0)
 const back = ref(false)
 const frontButton = ref<HTMLButtonElement>()
 const backButton = ref<HTMLButtonElement>()
+const keepsakes = ref<InstanceType<typeof KeepsakeAlbum>>()
 const greeting = ref('')
 const waveState = ref<'idle' | 'sending' | 'sent' | 'limited' | 'failed'>('idle')
 const waveLabels = { idle: '打个招呼', sending: '发送中…', sent: '已挥手', limited: '刚打过招呼', failed: '重试挥手' }
@@ -40,8 +43,8 @@ async function wave() {
     await api.wave(visitorId())
     if (disposed) return
     waveState.value = 'sent'
-    const replies = ['嗨，收到你的挥手啦！', '谢谢你来串门！', '你好呀，祝你今天顺利！']
-    showGreeting(replies[Math.floor(Math.random() * replies.length)])
+    const gift = visit('wave', new Date(), presence.value)
+    void keepsakes.value?.open(gift)
   } catch (error) {
     if (disposed) return
     waveState.value = error instanceof ApiError && error.status === 429 ? 'limited' : 'failed'
@@ -93,15 +96,19 @@ function resetTilt(event: PointerEvent) {
   stage.style.removeProperty('--shine')
 }
 
+let pageVisitor = ''
 function visitorId() {
+  if (pageVisitor) return pageVisitor
   const key = 'my-blog-presence-visitor-id'
-  const existing = localStorage.getItem(key)
-  if (existing) {
-    return existing
+  const fallback = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`
+  try {
+    const existing = localStorage.getItem(key)
+    pageVisitor = existing || fallback
+    if (!existing) localStorage.setItem(key, pageVisitor)
+  } catch {
+    pageVisitor = fallback
   }
-  const next = crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`
-  localStorage.setItem(key, next)
-  return next
+  return pageVisitor
 }
 
 async function readPresence() {
@@ -197,7 +204,8 @@ onUnmounted(() => {
         <section class="card-face card-back" :inert="!back" aria-label="名片背面">
           <div class="card-letter">
             <div class="card-address">
-              <div class="card-stamp">
+              <button type="button" class="card-stamp" aria-haspopup="dialog" aria-label="打开明信片与贴纸墙"
+                title="我的纪念册" @click="keepsakes?.open()">
                 <img v-if="avatar" :src="avatar" alt="" />
                 <Send v-else :size="30" />
                 <svg viewBox="0 0 126 62" fill="none" stroke="currentColor" aria-hidden="true">
@@ -205,7 +213,7 @@ onUnmounted(() => {
                   <path v-for="n in 4" :key="n" :transform="'translate(0 ' + n*7 + ')'" d="M1 14q10-6 20 0t20 0t20 0"/>
                   <path d="m94 17 3 11 11 3-11 3-3 11-3-11-11-3 11-3Z"/>
                 </svg>
-              </div>
+              </button>
               <strong>{{ displayName }}</strong>
               <p v-if="days">写博客的第 <span class="card-days">{{ days }} 天</span></p>
               <p>编程思想</p>
@@ -223,10 +231,12 @@ onUnmounted(() => {
           <CardJournal :active="back" />
           <footer>
             <RouterLink to="/archive"><BookOpen :size="16" aria-hidden="true" />全部文章</RouterLink>
+            <button type="button" class="album-link" aria-haspopup="dialog" @click="keepsakes?.open()">我的纪念册</button>
             <button ref="backButton" class="card-corner" type="button" aria-label="翻回正面" @click="flip"></button>
           </footer>
         </section>
       </div>
     </div>
   </div>
+  <KeepsakeAlbum ref="keepsakes" />
 </template>

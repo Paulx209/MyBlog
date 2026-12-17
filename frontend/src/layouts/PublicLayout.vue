@@ -17,6 +17,7 @@ import {
   type PresenceStatusResponse,
   type SiteProfileResponse,
 } from '@/services/api'
+import { visit } from '@/services/keepsakes'
 import { setPageMeta } from '@/services/seo'
 
 const route = useRoute()
@@ -265,6 +266,7 @@ watch(() => route.fullPath, () => {
 watch(profile, routeMeta)
 
 onMounted(async () => {
+  visit('visit', new Date())
   ambientSceneMedia = window.matchMedia('(min-width: 1366px)')
   syncSceneMedia()
   ambientSceneMedia.addEventListener('change', syncSceneMedia)

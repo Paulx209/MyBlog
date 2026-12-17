@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { articleMarkdown } from '@/services/sideNotes'
+import { visit } from '@/services/keepsakes'
 import { useSideNotes } from '@/composables/useSideNotes'
 import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -77,6 +78,18 @@ const html = computed(() => renderedContent.value.html)
 useSideNotes(postContentRef, html)
 const tocItems = computed(() => renderedContent.value.toc)
 const { activeHeadingId, readingProgress, tocPanelRef } = useReadingProgress(postContentRef, tocOpen)
+watch(postContentRef, (body, _, cleanup) => {
+  const id = post.value?.id
+  const end = body?.querySelector('.article-end-marker')
+  if (!end || !id) return
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return
+    visit('read', new Date(), null, id)
+    observer.disconnect()
+  })
+  observer.observe(end)
+  cleanup(() => observer.disconnect())
+}, { flush: 'post' })
 const minutes = computed(() => readingMinutes(cleanMarkdown.value))
 
 function normalizeText(value: string) {
@@ -408,6 +421,7 @@ watch(() => route.params.slug, load)
         @keydown="openLightboxFromEvent"
       >
         <div v-html="html"></div>
+        <div class="article-end-marker" aria-hidden="true"></div>
       </div>
     </section>
 

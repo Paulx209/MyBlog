@@ -10831,6 +10831,7 @@ body:has(:is(.book-dialog,.keepsake-dialog)[open]) { overflow: hidden; }
 
 /* Article notes */
 .public-shell--article .post-content { position: relative; }
+.article-end-marker { height: 1px; }
 .markdown-body .footnote-ref { line-height: 0; margin-inline: .12em; }
 .markdown-body .footnote-ref a {
   padding: .1em .2em; text-decoration: none; font: 700 .88em Georgia, serif;
@@ -10863,3 +10864,55 @@ body:has(:is(.book-dialog,.keepsake-dialog)[open]) { overflow: hidden; }
 }
 .editor-preview .footnotes { font-size: .88em; }
 .editor-preview .footnotes-sep { margin-top: 24px; }
+
+/* Private postcard album */
+.card-back .album-link { color: var(--ink); background: transparent; border: 0; font-size: 13px; font-weight: 600; margin-inline: 18px auto; }
+.card-back button.card-stamp { display: grid; place-items: center; transition: transform .25s; }
+.card-back button.card-stamp:hover { transform: rotate(1deg); }
+.keepsake-dialog {
+  margin: auto; padding: 0; border: 1px solid var(--public-line-strong); border-radius: 22px;
+  width: min(690px, calc(100vw - 26px)); max-height: 92svh; overscroll-behavior: contain;
+  background: var(--public-bg); color: var(--public-heading); box-shadow: 0 24px 80px #0003;
+}
+.keepsake-dialog section { padding: clamp(12px, 3vw, 26px); }
+.keepsake-dialog :is(header, footer, .album-actions) { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.keepsake-dialog button {
+  display: inline-flex; gap: 5px; align-items: center; justify-content: center; background: none;
+  border: none; color: var(--public-text); padding: 6px 4px; min-height: 34px; font: inherit;
+}
+.keepsake-dialog header { margin-bottom: 18px; font-size: 16px; }
+.keepsake-dialog [aria-pressed="true"] { color: color-mix(in srgb, var(--public-accent) 55%,var(--public-heading)); font-weight: 800; }
+.keepsake-dialog header [aria-pressed="true"] { box-shadow: 0 2px currentColor; }
+.keepsake-dialog :is(.album-close, .save-print) { margin-left: auto; }
+.keepsake-dialog .save-print { padding: 9px 13px; background: var(--public-accent-soft); color: var(--public-heading); border-radius: 9px; }
+.keepsake-dialog .album-actions { margin-top: 14px; font-size: 13px; gap: 4px; }
+.keepsake-dialog p { margin: 18px auto; text-align: center; font-size: 14px; }
+.keepsake-dialog footer { border-top: 1px solid var(--public-line); padding-top: 10px; margin-top: 12px; color: var(--public-muted); font-size: 12px; }
+.keepsake-dialog footer button:first-child { margin-left: auto; }
+.keepsake-dialog canvas { display: block; width: 100%; height: auto; box-shadow: 0 6px 18px #0002; }
+.sticker-board {
+  padding: 16px 4px; display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 16px 0;
+  border-radius: 12px; background: radial-gradient(var(--public-line-strong) .8px,transparent 1px) 0 0/10px 10px, var(--public-accent-soft);
+}
+.sticker-board button { flex-direction: column; font-size: 12px; gap: 12px; }
+.sticker-board span {
+  display: grid; place-items: center; width: clamp(48px, 13vw, 79px); aspect-ratio: 1;
+  background: #ae4839; border: 4px solid #fffcf2; color: #ffecbb;
+  border-radius: 48% 45% 54% 42%; transform: rotate(var(--angle)); box-shadow: 1px 3px 4px #0003;
+}
+.sticker-board svg { width: 90%; height: auto; }
+.sticker-board .locked svg { opacity: .44; filter: grayscale(1); }
+.sticker-board button:nth-child(2n) span { background: #426570; border-radius: 20% 50% 20% 50%; }
+.sticker-board button:nth-child(3n) span { background: #ab6331; }
+.sticker-board button:nth-child(4n) span { background: #504567; border-radius: 50%; }
+.sticker-board button.locked span { color: var(--public-muted); background: var(--public-bg); border: 1px dashed; box-shadow: none; }
+.sticker-board button:is(:hover,[aria-pressed="true"]) span { outline: 2px solid var(--public-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .keepsake-dialog[open] canvas { animation: arrive .54s ease-out; }
+  @keyframes arrive { from { transform: translateY(18px) rotate(-3deg); opacity: .1; } }
+}
+@media (max-width: 440px) {
+  .keepsake-dialog .save-print { padding-inline: 7px; }
+  .keepsake-dialog .album-actions { gap: 0; }
+  .sticker-board button { font-size: 11px; }
+}
