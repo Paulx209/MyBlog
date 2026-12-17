@@ -62,7 +62,7 @@ blog:
     report-token: ${BLOG_PRESENCE_REPORT_TOKEN:}
   analytics:
     read-dedupe-window-minutes: ${BLOG_ANALYTICS_READ_DEDUPE_WINDOW_MINUTES:30}
-    duplicate-retention-days: ${BLOG_ANALYTICS_DUPLICATE_RETENTION_DAYS:7}
+    event-retention-days: ${BLOG_ANALYTICS_EVENT_RETENTION_DAYS:90}
     cleanup-cron: ${BLOG_ANALYTICS_CLEANUP_CRON:0 15 3 * * *}
   comments:
     rate-limit-minutes: ${BLOG_COMMENT_RATE_LIMIT_MINUTES:10}

@@ -6,7 +6,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public class BlogAnalyticsProperties {
 
     private int readDedupeWindowMinutes = 30;
-    private int duplicateRetentionDays = 7;
+    private int eventRetentionDays = 90;
 
     public int getReadDedupeWindowMinutes() {
         return readDedupeWindowMinutes;
@@ -16,11 +16,11 @@ public class BlogAnalyticsProperties {
         this.readDedupeWindowMinutes = readDedupeWindowMinutes;
     }
 
-    public int getDuplicateRetentionDays() {
-        return duplicateRetentionDays;
+    public int getEventRetentionDays() {
+        return eventRetentionDays;
     }
 
-    public void setDuplicateRetentionDays(int duplicateRetentionDays) {
-        this.duplicateRetentionDays = duplicateRetentionDays;
+    public void setEventRetentionDays(int eventRetentionDays) {
+        this.eventRetentionDays = eventRetentionDays;
     }
 }

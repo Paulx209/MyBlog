@@ -473,9 +473,18 @@ async function fetchWithDiagnostics(path: string, init: RequestInit, options: Re
   }
 }
 
+// 后端对未认证的管理端请求返回 403（默认 entry point），CSRF token 失效同样是 403；
+// 管理端只有单一 ADMIN 角色，不存在真实的越权 403，因此都按会话失效处理以便重新登录。
+function isExpiredSession(path: string, status: number) {
+  if (status === 401) {
+    return true
+  }
+  return status === 403 && (path.startsWith('/api/admin/') || path.startsWith('/api/auth/'))
+}
+
 function notifySessionExpired(path: string, response: Response) {
   if (
-    response.status === 401
+    isExpiredSession(path, response.status)
     && path !== '/api/auth/login'
     && typeof window !== 'undefined'
   ) {

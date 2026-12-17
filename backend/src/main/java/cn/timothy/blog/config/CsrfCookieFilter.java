@@ -14,6 +14,20 @@ import org.springframework.web.filter.OncePerRequestFilter;
  */
 class CsrfCookieFilter extends OncePerRequestFilter {
 
+    private static final String[] SKIPPED_PREFIXES = {"/api/health", "/uploads/", "/rss.xml", "/sitemap.xml", "/robots.txt"};
+
+    /** 爬虫与健康检查不会发起写操作，给它们下发 Set-Cookie 只会让这些响应无法被缓存。 */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        for (String prefix : SKIPPED_PREFIXES) {
+            if (path.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
         throws ServletException, IOException {

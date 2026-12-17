@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
+
+server:
+  address: 127.0.0.1
+  forward-headers-strategy: none
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: true
+
+blog:
+  admin:
+    username: ${BLOG_ADMIN_USERNAME:}
+    password: ${BLOG_ADMIN_PASSWORD:}
+  analytics:
+    event-retention-days: ${BLOG_ANALYTICS_EVENT_RETENTION_DAYS:90}
+  logging:
+    trust-forwarded-headers: true

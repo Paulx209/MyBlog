@@ -3,6 +3,8 @@ package cn.timothy.blog.config;
 import cn.timothy.blog.api.ClientRequestInfo;
 import cn.timothy.blog.logging.RequestLoggingFilter;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.server.CookieSameSiteSupplier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -32,6 +34,8 @@ public class SecurityConfig {
      * 匿名公开写接口不携带任何环境凭据，跨站伪造无法获得额外权限，按 IP 限流即可；
      * 登录接口是 SPA 冷启动时可能发出的首个请求，若因缺少 token 被拒会直接锁死入口。
      */
+    private static final String CSRF_COOKIE_NAME = "XSRF-TOKEN";
+
     private static final String[] CSRF_EXEMPT_PATTERNS = {
         "/api/auth/login",
         "/api/posts/*/comments",
@@ -97,9 +101,23 @@ public class SecurityConfig {
         return new HttpSessionSecurityContextRepository();
     }
 
+    /**
+     * Secure 默认只跟随 request.isSecure()，反向代理终止 TLS 时会退化成明文 Cookie，
+     * 必须与会话 Cookie 共用同一开关。SameSite 无法在此设置：saveToken 最终降级为
+     * jakarta Cookie，该属性会被丢弃，改由 {@link #csrfCookieSameSiteSupplier()} 在容器层补齐。
+     */
     @Bean
-    CsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    CsrfTokenRepository csrfTokenRepository(
+        @Value("${server.servlet.session.cookie.secure:false}") boolean secureCookie
+    ) {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setSecure(secureCookie);
+        return repository;
+    }
+
+    @Bean
+    CookieSameSiteSupplier csrfCookieSameSiteSupplier() {
+        return CookieSameSiteSupplier.ofLax().whenHasName(CSRF_COOKIE_NAME);
     }
 
     /**

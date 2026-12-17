@@ -7,6 +7,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 public class AdminUserInitializer implements ApplicationRunner {
@@ -32,10 +33,19 @@ public class AdminUserInitializer implements ApplicationRunner {
     }
 
     @Override
+    @Transactional
     public void run(ApplicationArguments args) {
-        User existing = userRepository.findByUsername(username).orElse(null);
+        java.util.List<User> users = userRepository.findAll();
+        if (users.size() > 1) {
+            throw new IllegalStateException("Multiple administrator records found; resolve them before startup");
+        }
+        User existing = users.isEmpty() ? null : users.get(0);
         if (existing != null) {
             boolean changed = false;
+            if (!username.equals(existing.getUsername())) {
+                existing.setUsername(username);
+                changed = true;
+            }
             if (!displayName.equals(existing.getDisplayName())) {
                 existing.setDisplayName(displayName);
                 changed = true;

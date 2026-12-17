@@ -53,6 +53,10 @@ public class Post {
     @Column(name = "comments_enabled", nullable = false)
     private boolean commentsEnabled;
 
+    @ColumnDefault("0")
+    @Column(name = "read_count", nullable = false)
+    private long readCount;
+
     @Column(name = "published_at")
     private LocalDateTime publishedAt;
 
@@ -136,6 +140,10 @@ public class Post {
 
     public void setCommentsEnabled(boolean commentsEnabled) {
         this.commentsEnabled = commentsEnabled;
+    }
+
+    public long getReadCount() {
+        return readCount;
     }
 
     public LocalDateTime getPublishedAt() {

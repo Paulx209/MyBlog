@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -71,6 +72,19 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     List<Post> searchPublished(@Param("keyword") String keyword);
 
     long countByStatus(PostStatus status);
+
+    long countByCategoryId(Long categoryId);
+
+    @Modifying
+    @Query("update Post post set post.readCount = post.readCount + 1 where post.id = :postId")
+    int incrementReadCount(@Param("postId") Long postId);
+
+    @Query("select coalesce(sum(post.readCount), 0) from Post post")
+    long sumReadCounts();
+
+    @Query("select post from Post post where post.status = :status "
+        + "order by post.readCount desc, post.publishedAt desc")
+    List<Post> findPopularByStatus(@Param("status") PostStatus status, org.springframework.data.domain.Pageable pageable);
 
     long countByCategoryIdAndStatus(Long categoryId, PostStatus status);
 

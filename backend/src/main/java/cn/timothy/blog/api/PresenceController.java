@@ -6,9 +6,12 @@ import cn.timothy.blog.api.dto.PresenceViewerHeartbeatRequest;
 import cn.timothy.blog.config.BlogPresenceProperties;
 import cn.timothy.blog.service.BlogException;
 import cn.timothy.blog.service.PresenceService;
+import cn.timothy.blog.service.BoundedFixedWindowRateLimiter;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import org.springframework.http.HttpStatus;
 import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,9 +29,18 @@ public class PresenceController {
 
     private final PresenceService presenceService;
     private final byte[] reportToken;
+    private final ClientRequestInfo clientRequestInfo;
+    private final BoundedFixedWindowRateLimiter rateLimiter;
 
-    public PresenceController(PresenceService presenceService, BlogPresenceProperties properties) {
+    public PresenceController(
+        PresenceService presenceService,
+        BlogPresenceProperties properties,
+        ClientRequestInfo clientRequestInfo,
+        BoundedFixedWindowRateLimiter rateLimiter
+    ) {
         this.presenceService = presenceService;
+        this.clientRequestInfo = clientRequestInfo;
+        this.rateLimiter = rateLimiter;
         String configuredToken = properties.getReportToken();
         this.reportToken = StringUtils.hasText(configuredToken)
             ? configuredToken.getBytes(StandardCharsets.UTF_8)
@@ -56,7 +68,18 @@ public class PresenceController {
     }
 
     @PostMapping("/viewers")
-    PresenceStatusResponse viewerHeartbeat(@Valid @RequestBody PresenceViewerHeartbeatRequest request) {
+    PresenceStatusResponse viewerHeartbeat(
+        @Valid @RequestBody PresenceViewerHeartbeatRequest request,
+        HttpServletRequest httpRequest
+    ) {
+        if (!rateLimiter.tryAcquire(
+            "presence-viewer",
+            clientRequestInfo.clientIp(httpRequest),
+            30,
+            Duration.ofMinutes(1)
+        )) {
+            throw BlogException.tooManyRequests("访客心跳过于频繁，请稍后再试");
+        }
         return presenceService.recordViewer(request.visitorId());
     }
 

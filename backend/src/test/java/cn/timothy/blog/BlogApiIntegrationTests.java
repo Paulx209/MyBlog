@@ -16,6 +16,7 @@ import java.util.Arrays;
 import java.util.List;
 import cn.timothy.blog.config.BlogCommentProperties;
 import cn.timothy.blog.config.BlogSiteProperties;
+import cn.timothy.blog.service.ReadEventService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class BlogApiIntegrationTests {
 
     private static final String PRESENCE_REPORT_TOKEN_HEADER = "X-Presence-Token";
     private static final String PRESENCE_REPORT_TOKEN = "test-presence-token";
+    private static final byte[] JPEG_IMAGE = new byte[] {
+        (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10
+    };
 
     @Autowired
     private MockMvc mockMvc;
@@ -47,6 +51,9 @@ class BlogApiIntegrationTests {
 
     @Autowired
     private BlogSiteProperties siteProperties;
+
+    @Autowired
+    private ReadEventService readEventService;
 
     @Test
     void healthChecksDatabaseAndUploadStorage() throws Exception {
@@ -379,12 +386,40 @@ class BlogApiIntegrationTests {
     }
 
     @Test
+    void deletingCategoryReferencedByDraftReturnsConflict() throws Exception {
+        MockHttpSession session = loginAdmin();
+        String suffix = String.valueOf(System.currentTimeMillis());
+        long categoryId = createCategory(
+            session,
+            "Referenced Category " + suffix,
+            "integration-category-referenced-" + suffix
+        );
+        createPost(
+            session,
+            "integration-post-category-draft-" + suffix,
+            "Draft referencing category",
+            "Summary",
+            "Body",
+            "DRAFT",
+            categoryId,
+            List.of()
+        );
+
+        mockMvc.perform(delete("/api/admin/categories/" + categoryId)
+                .session(session)
+                .with(csrf()))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.code").value("CONFLICT"))
+            .andExpect(jsonPath("$.message").value("该分类仍被文章引用，不能删除"));
+    }
+
+    @Test
     void uploadImageRequiresAuthentication() throws Exception {
         MockMultipartFile file = new MockMultipartFile(
             "file",
             "integration-cover.jpg",
             "image/jpeg",
-            new byte[] {1, 2, 3}
+            JPEG_IMAGE
         );
 
         mockMvc.perform(multipart("/api/admin/uploads/images").file(file).with(csrf()))
@@ -398,7 +433,7 @@ class BlogApiIntegrationTests {
             "file",
             "integration-cover.jpg",
             "image/jpeg",
-            new byte[] {1, 2, 3}
+            JPEG_IMAGE
         );
 
         MvcResult uploaded = mockMvc.perform(multipart("/api/admin/uploads/images")
@@ -409,7 +444,7 @@ class BlogApiIntegrationTests {
             .andExpect(jsonPath("$.url").value(org.hamcrest.Matchers.startsWith("/uploads/")))
             .andExpect(jsonPath("$.originalFilename").value("integration-cover.jpg"))
             .andExpect(jsonPath("$.contentType").value("image/jpeg"))
-            .andExpect(jsonPath("$.size").value(3))
+            .andExpect(jsonPath("$.size").value(JPEG_IMAGE.length))
             .andReturn();
 
         String publicUrl = com.jayway.jsonpath.JsonPath
@@ -417,7 +452,10 @@ class BlogApiIntegrationTests {
 
         mockMvc.perform(get(publicUrl))
             .andExpect(status().isOk())
-            .andExpect(content().bytes(new byte[] {1, 2, 3}));
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                .string("X-Content-Type-Options", "nosniff"))
+            .andExpect(content().contentType("image/jpeg"))
+            .andExpect(content().bytes(JPEG_IMAGE));
     }
 
     @Test
@@ -435,7 +473,7 @@ class BlogApiIntegrationTests {
                 .session(session)
                 .with(csrf()))
             .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.message").value("仅支持 jpg、jpeg、png、webp 图片"));
+            .andExpect(jsonPath("$.message").value("仅支持 jpg、jpeg、png、gif、webp 图片"));
     }
 
     @Test
@@ -929,6 +967,12 @@ class BlogApiIntegrationTests {
         );
         org.assertj.core.api.Assertions.assertThat(rawEvents).isEqualTo(2);
         org.assertj.core.api.Assertions.assertThat(countedEvents).isEqualTo(2);
+        Long durableReadCount = jdbcTemplate.queryForObject(
+            "select read_count from posts where slug = ?",
+            Long.class,
+            slug
+        );
+        org.assertj.core.api.Assertions.assertThat(durableReadCount).isEqualTo(2L);
 
         mockMvc.perform(get("/api/admin/dashboard").session(session))
             .andExpect(status().isOk())
@@ -939,6 +983,27 @@ class BlogApiIntegrationTests {
             .andExpect(jsonPath("$.hotPosts[0].slug").value(slug))
             .andExpect(jsonPath("$.hotPosts[0].readCount").value(2))
             .andExpect(jsonPath("$.activities[*].actionType").value(org.hamcrest.Matchers.hasItem("CREATE_POST")));
+
+        jdbcTemplate.update(
+            "update post_read_events set created_at = ? where post_id = (select id from posts where slug = ?)",
+            Timestamp.valueOf(LocalDateTime.now().minusDays(91)),
+            slug
+        );
+        readEventService.cleanupExpiredReadEvents();
+
+        Integer retainedEvents = jdbcTemplate.queryForObject("select count(*) from post_read_events", Integer.class);
+        Long retainedReadCount = jdbcTemplate.queryForObject(
+            "select read_count from posts where slug = ?",
+            Long.class,
+            slug
+        );
+        org.assertj.core.api.Assertions.assertThat(retainedEvents).isZero();
+        org.assertj.core.api.Assertions.assertThat(retainedReadCount).isEqualTo(2L);
+
+        mockMvc.perform(get("/api/admin/dashboard").session(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalReads").value(2))
+            .andExpect(jsonPath("$.hotPosts[0].readCount").value(2));
     }
 
     private MockHttpSession loginAdmin() throws Exception {

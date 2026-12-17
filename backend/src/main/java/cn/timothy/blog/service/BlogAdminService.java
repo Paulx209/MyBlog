@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -147,7 +148,20 @@ public class BlogAdminService {
         if (!categoryRepository.existsById(id)) {
             throw BlogException.notFound("分类不存在");
         }
-        categoryRepository.deleteById(id);
+        if (postRepository.countByCategoryId(id) > 0) {
+            throw BlogException.conflict("该分类仍被文章引用，不能删除");
+        }
+        try {
+            categoryRepository.deleteById(id);
+            categoryRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new BlogException(
+                org.springframework.http.HttpStatus.CONFLICT,
+                "CONFLICT",
+                "该分类仍被文章引用，不能删除",
+                ex
+            );
+        }
     }
 
     @Transactional(readOnly = true)

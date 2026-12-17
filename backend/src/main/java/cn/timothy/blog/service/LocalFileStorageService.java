@@ -22,6 +22,7 @@ public class LocalFileStorageService implements StorageService {
     private static final Map<String, Set<String>> ALLOWED_CONTENT_TYPES = Map.of(
         "image/jpeg", Set.of("jpg", "jpeg"),
         "image/png", Set.of("png"),
+        "image/gif", Set.of("gif"),
         "image/webp", Set.of("webp")
     );
 
@@ -39,6 +40,7 @@ public class LocalFileStorageService implements StorageService {
         String contentType = normalizeContentType(file.getContentType());
         String extension = extensionOf(originalFilename);
         validateType(contentType, extension);
+        validateMagicBytes(file, contentType);
 
         String monthPath = MONTH_PATH.format(LocalDate.now());
         String storedFilename = UUID.randomUUID() + "." + extension;
@@ -82,8 +84,61 @@ public class LocalFileStorageService implements StorageService {
     private void validateType(String contentType, String extension) {
         Set<String> extensions = ALLOWED_CONTENT_TYPES.get(contentType);
         if (extensions == null || !extensions.contains(extension)) {
-            throw BlogException.badRequest("仅支持 jpg、jpeg、png、webp 图片");
+            throw BlogException.badRequest("仅支持 jpg、jpeg、png、gif、webp 图片");
         }
+    }
+
+    private void validateMagicBytes(MultipartFile file, String contentType) {
+        byte[] header;
+        try (InputStream input = file.getInputStream()) {
+            header = input.readNBytes(12);
+        } catch (IOException ex) {
+            throw new BlogException(
+                org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR,
+                "UPLOAD_FAILED",
+                "图片读取失败",
+                ex
+            );
+        }
+
+        boolean matches = switch (contentType) {
+            case "image/jpeg" -> startsWith(header, 0xFF, 0xD8, 0xFF);
+            case "image/png" -> startsWith(header, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A);
+            case "image/gif" -> startsWithAscii(header, "GIF87a") || startsWithAscii(header, "GIF89a");
+            case "image/webp" -> startsWithAscii(header, "RIFF") && asciiAt(header, 8, "WEBP");
+            default -> false;
+        };
+        if (!matches) {
+            throw BlogException.badRequest("图片内容与文件类型不匹配");
+        }
+    }
+
+    private boolean startsWith(byte[] value, int... expected) {
+        if (value.length < expected.length) {
+            return false;
+        }
+        for (int index = 0; index < expected.length; index++) {
+            if (Byte.toUnsignedInt(value[index]) != expected[index]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean startsWithAscii(byte[] value, String expected) {
+        return asciiAt(value, 0, expected);
+    }
+
+    private boolean asciiAt(byte[] value, int offset, String expected) {
+        if (value.length < offset + expected.length()) {
+            return false;
+        }
+        for (int index = 0; index < expected.length(); index++) {
+            if (value[offset + index] != (byte) expected.charAt(index)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private String safeOriginalFilename(MultipartFile file) {
@@ -95,7 +150,12 @@ public class LocalFileStorageService implements StorageService {
     }
 
     private String normalizeContentType(String contentType) {
-        return contentType == null ? "" : contentType.toLowerCase(Locale.ROOT);
+        if (contentType == null) {
+            return "";
+        }
+        int parameters = contentType.indexOf(';');
+        String mediaType = parameters < 0 ? contentType : contentType.substring(0, parameters);
+        return mediaType.trim().toLowerCase(Locale.ROOT);
     }
 
     private String extensionOf(String filename) {

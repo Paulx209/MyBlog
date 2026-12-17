@@ -6,11 +6,11 @@ services:
     environment:
       MYSQL_DATABASE: my_blog
       MYSQL_USER: blog_user
-      MYSQL_PASSWORD: blog_password
-      MYSQL_ROOT_PASSWORD: root_password
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
       TZ: Asia/Shanghai
     ports:
-      - "3307:3306"
+      - "127.0.0.1:3307:3306"
     volumes:
       - ./data/mysql:/var/lib/mysql
     healthcheck:
