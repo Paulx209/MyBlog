@@ -103,6 +103,10 @@ jobs:
             fi
             if curl --silent --show-error --fail http://127.0.0.1:8080/api/health > /dev/null; then
               grep -q "Successfully applied" target/mysql-startup.log
+              curl --silent --show-error --fail \
+                http://127.0.0.1:8080/api/posts/eventually-consistent-revisited \
+                > target/eventually-consistent-article.json
+              python3 -c "import json; d=json.load(open('target/eventually-consistent-article.json', encoding='utf-8')); c=d['contentMarkdown']; assert d['title']=='Eventually Consistent - Revisited'; assert d['slug']=='eventually-consistent-revisited'; assert d['category']['slug']=='distributed-systems'; assert d['commentsEnabled'] is False; assert d['publishedAt'].startswith('2026-08-18'); assert '全球规模' in d['summary']; assert '\n## ' in c; assert 'CAP 中的一致性' in c; assert 'ACID 中的一致性' in c; assert 'W + R > N' in c; assert 'https://www.allthingsdistributed.com/2008/12/eventually_consistent.html' in c"
               exit 0
             fi
             sleep 1

@@ -5,10 +5,12 @@ spring:
     password:
     driver-class-name: org.h2.Driver
   flyway:
-    enabled: false
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 12
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
   h2:
     console:
       enabled: true
