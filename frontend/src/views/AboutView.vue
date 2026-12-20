@@ -3,6 +3,7 @@ import '@fontsource/caveat/latin-600.css'
 import { ArrowUpRight, BookOpen, Hand, Mail, MapPin, Rss, Send, UsersRound } from '@lucide/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import KeepsakeAlbum from '@/components/KeepsakeAlbum.vue'
+import { journalDate } from '@/services/journal'
 import { visit } from '@/services/keepsakes'
 import CardActivity from '@/components/CardActivity.vue'
 import CardJournal from '@/components/CardJournal.vue'
@@ -21,7 +22,10 @@ const postError = ref(false)
 const loaded = ref(false)
 const brokenImage = ref(false)
 const displayName = computed(() => profile.value?.displayName?.trim() || '博客作者')
-const avatar = computed(() => !brokenImage.value && profile.value?.avatarUrl?.trim())
+const avatar = computed(() => {
+  const url=profile.value?.avatarUrl?.trim()
+  return !url || brokenImage.value || url.startsWith('https://avatars.githubusercontent.com/u/163737429?') ? '/avatar.jpg' : url
+})
 const slogan = computed(() => profile.value?.slogan?.trim())
 const bio = computed(() => profile.value?.bio?.trim())
 const signature = computed(() => (slogan.value || bio.value)?.replace(/([a-z])，\s*(?=[a-z])/gi, '$1, '))
@@ -81,7 +85,7 @@ async function flip() {
 }
 
 function tilt(event: PointerEvent) {
-  if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (back.value || event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const stage = event.currentTarget as HTMLElement
   const bounds = stage.getBoundingClientRect()
   const x = (event.clientX - bounds.left) / bounds.width
@@ -152,11 +156,11 @@ onUnmounted(() => {
 
 <template>
   <div class="author-stage" @pointermove="tilt" @pointerleave="resetTilt" @keydown.esc="back && flip()">
-    <div class="author-tilt">
+    <div class="author-tilt" :class="{ 'showing-back': back }">
       <div class="author-card" :class="{ 'is-flipped': back }">
         <section class="card-face card-front" :inert="back" aria-labelledby="card-name">
           <div class="card-art">
-            <span class="card-imprint"><Send :size="16" aria-hidden="true" /> {{ profile?.siteName || displayName }}</span>
+            <span class="card-imprint"><Send :size="16" aria-hidden="true" /> etge</span>
             <CardLandscape :sky="sky" />
             <button type="button" class="card-avatar" aria-label="戳一戳头像打招呼" @click="sayHello">
               <img v-if="avatar" :src="avatar" alt="" width="175" height="175" @error="brokenImage = true" />
@@ -223,7 +227,7 @@ onUnmounted(() => {
               <p v-if="postError">文章暂时无法加载</p>
               <p v-else-if="!posts.length">{{ loaded ? '还没有公开文章' : '正在加载文章…' }}</p>
               <RouterLink v-for="post in posts.slice(0, 3)" :key="post.id" :to="{ name: 'post-detail', params: { slug: post.slug } }">
-                <time>{{ post.publishedAt?.slice(5, 10).replace('-', '/') }}</time>
+                <time>{{ journalDate(post.publishedAt) }}</time>
                 <span>{{ post.title }}</span><ArrowUpRight :size="17" aria-hidden="true" />
               </RouterLink>
             </div>

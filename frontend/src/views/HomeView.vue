@@ -1,162 +1,140 @@
 <script setup lang="ts">
-import { LayoutGrid, Sprout } from '@lucide/vue'
-import { computed, onMounted, ref } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-
-import { api, ApiError, type PostSummaryResponse } from '@/services/api'
-import { coverFor, formatDate, postDate } from '@/services/format'
-
-type HomeViewMode = 'cards' | 'timeline'
+import {computed, onBeforeUnmount, onMounted, ref, watch, nextTick} from 'vue'
+import {useRoute, useRouter} from 'vue-router'
+import {api, type PostSummaryResponse} from '@/services/api'
+import {journalDate, journalIndex, newestFirst} from '@/services/journal'
+import JournalSwitch from '@/components/JournalSwitch.vue'
+import ReadingMinutes from '@/components/ReadingMinutes.vue'
+import cache from '@/assets/journal/cache.svg'
+import cdc from '@/assets/journal/cdc.svg'
 
 const route = useRoute()
 const router = useRouter()
 const posts = ref<PostSummaryResponse[]>([])
 const loading = ref(true)
-const errorMessage = ref('')
-
-const viewMode = computed<HomeViewMode>(() => route.query.view === 'timeline' ? 'timeline' : 'cards')
-const timelineYears = computed(() => {
-  const grouped = new Map<number, PostSummaryResponse[]>()
-
-  posts.value.forEach((post) => {
-    const value = postDate(post)
-    const date = value ? new Date(value) : null
-    const year = date && !Number.isNaN(date.getTime()) ? date.getFullYear() : 0
-    const yearPosts = grouped.get(year) || []
-    yearPosts.push(post)
-    grouped.set(year, yearPosts)
-  })
-
-  return Array.from(grouped.entries())
-    .sort(([left], [right]) => right - left)
-    .map(([year, yearPosts]) => ({ year, posts: yearPosts }))
+const failed = ref(false)
+const menu = ref(false)
+const filters = ref<HTMLElement>()
+const categoryButton = ref<HTMLButtonElement>()
+const pictureFailed = ref(false)
+const archive = computed(() => route.name === 'archive')
+const timeline = computed(() => archive.value ? route.query.view !== 'list' : route.query.view === 'timeline')
+const journal = computed(() => !archive.value && !timeline.value)
+const ascending = computed(() => route.query.sort === 'asc')
+const index = computed(() => journalIndex(posts.value,route.query.category,ascending.value,journal.value))
+const lead = computed(() => index.value.lead)
+const artwork = computed(() => {
+  switch (lead.value?.slug) {
+    case 'mysql-redis-consistency': return cache
+    case 'scheduled-tasks-cdc-push-pull': return cdc
+    default: return ''
+  }
 })
-
-function postTrail(post: PostSummaryResponse) {
-  return post.category?.name || '未分类'
+const verticalDate = computed(() => journalDate(lead.value?.publishedAt,true).split(/(\d{1,2}(?=[月日]))/))
+const postLink = (post:PostSummaryResponse) => ({name:'post-detail',params:{slug:post.slug}})
+const words = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh-CN',{granularity:'word'}) : null
+function segments(title:string) {
+  return words ? Array.from(words.segment(title), s => s.segment) : [title]
 }
-
-async function selectView(mode: HomeViewMode) {
-  const query = { ...route.query }
-  if (mode === 'timeline') {
-    query.view = 'timeline'
-  } else {
-    delete query.view
-  }
-  await router.push({ name: 'home', query })
+function outside(event:Event) {
+  if (event.target instanceof Node && !filters.value?.contains(event.target)) menu.value=false
 }
-
-async function loadPosts() {
-  loading.value = true
-  errorMessage.value = ''
-  try {
-    posts.value = await api.publicPosts()
-  } catch (error: unknown) {
-    posts.value = []
-    errorMessage.value = error instanceof ApiError ? error.message : '文章加载失败，请稍后重试。'
-  } finally {
-    loading.value = false
-  }
+function closeMenu() {
+  menu.value=false
+  nextTick(() => categoryButton.value?.focus({preventScroll:true}))
 }
-
+async function select(slug:string) {
+  await router.push({query:{...route.query,category:slug || undefined}})
+  closeMenu()
+}
+async function load() {
+  failed.value=false
+  loading.value=true
+  try { posts.value=newestFirst(await api.publicPosts()) }
+  catch { failed.value=true }
+  finally { loading.value=false }
+}
+watch(() => route.fullPath, () => {menu.value=false})
 onMounted(() => {
-  void loadPosts()
+  document.addEventListener('click',outside)
+  document.addEventListener('focusin',outside)
+  void load()
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('click',outside)
+  document.removeEventListener('focusin',outside)
 })
 </script>
 
 <template>
-  <section class="public-section home-article-hub" aria-labelledby="home-articles-title">
-    <header class="home-article-heading">
-      <div class="home-article-heading-copy">
-        <h2 id="home-articles-title">所有文章</h2>
+  <p v-if="loading" role="status">读取文章中…</p>
+  <p v-else-if="failed" role="alert">文章暂不可用。<button @click="load">重新加载</button></p>
+  <template v-else>
+    <template v-if="lead">
+      <div class="journal-title">
+        <strong>最新发布</strong><span>{{ lead.category?.name || '未分类' }}</span>
+        <ReadingMinutes :post="lead" :key="lead.id"/><JournalSwitch :timeline="false"/>
       </div>
-
-      <div class="home-view-switch" role="group" aria-label="文章浏览方式">
-        <button
-          type="button"
-          :class="{ active: viewMode === 'cards' }"
-          :aria-pressed="viewMode === 'cards'"
-          aria-label="卡片浏览"
-          title="卡片浏览"
-          @click="selectView('cards')"
-        >
-          <LayoutGrid :size="15" aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          :class="{ active: viewMode === 'timeline' }"
-          :aria-pressed="viewMode === 'timeline'"
-          aria-label="时间线浏览"
-          title="时间线浏览"
-          @click="selectView('timeline')"
-        >
-          <Sprout :size="15" aria-hidden="true" />
-        </button>
-      </div>
-    </header>
-
-    <div v-if="loading" class="public-empty is-loading" role="status">正在整理文章…</div>
-    <div v-else-if="errorMessage" class="public-empty is-error" role="alert">
-      <strong>文章暂时无法加载</strong>
-      <span>{{ errorMessage }}</span>
-      <button class="public-state-action" type="button" @click="loadPosts">重新加载</button>
-    </div>
-    <div v-else-if="posts.length === 0" class="public-empty is-empty">
-      <strong>新内容正在路上</strong>
-      <span>暂时还没有已发布文章。</span>
-    </div>
-
-    <Transition v-else name="home-view" mode="out-in">
-      <div v-if="viewMode === 'cards'" key="cards" class="post-list home-card-list">
-        <RouterLink
-          v-for="post in posts"
-          :key="post.id"
-          class="post-list-item"
-          :to="`/posts/${post.slug}`"
-        >
-          <span class="home-card-cover">
-            <img :src="coverFor(post)" alt="" width="168" height="108" loading="lazy" decoding="async" />
-          </span>
-          <div class="home-card-copy">
-            <h3>{{ post.title }}</h3>
-            <span class="home-card-meta">
-              <time :datetime="postDate(post) || undefined">{{ formatDate(postDate(post)) }}</time>
-              <span>{{ postTrail(post) }}</span>
-            </span>
-          </div>
-        </RouterLink>
-      </div>
-
-      <section v-else key="timeline" class="home-vine-timeline" aria-label="文章时间线">
-        <svg class="home-vine-stem" viewBox="0 0 44 100" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M23 0 C7 14 38 27 21 43 C5 58 39 73 22 100" vector-effect="non-scaling-stroke" />
-          <path class="home-vine-stem-highlight" d="M27 0 C11 14 42 27 25 43 C9 58 43 73 26 100" vector-effect="non-scaling-stroke" />
-        </svg>
-
-        <div v-for="year in timelineYears" :key="year.year" class="home-vine-year">
-          <header class="home-vine-year-heading">
-            <span class="home-vine-year-node" aria-hidden="true"><Sprout :size="15" /></span>
-            <h3>{{ year.year || '未注明' }}</h3>
-            <small>{{ year.posts.length }} 篇</small>
-          </header>
-
-          <div class="home-vine-entries">
-            <RouterLink
-              v-for="post in year.posts"
-              :key="post.id"
-              class="home-vine-entry"
-              :to="`/posts/${post.slug}`"
-            >
-              <span class="home-vine-leaf" aria-hidden="true"></span>
-              <time>{{ formatDate(postDate(post)) }}</time>
-              <span class="home-vine-entry-copy">
-                <strong>{{ post.title }}</strong>
-                <small>{{ postTrail(post) }}</small>
-              </span>
-            </RouterLink>
-          </div>
+      <RouterLink class="hero" :to="postLink(lead)">
+        <time :datetime="lead.publishedAt || undefined"><template v-for="(part,i) in verticalDate" :key="i"><span v-if="i%2">{{part}}</span><template v-else>{{part}}</template></template></time>
+        <h1>{{ lead.title }}</h1>
+        <div class="lead-body">
+          <p v-if="lead.summary">{{ lead.summary }}</p>
+          <img v-if="artwork && !pictureFailed" class="print" :src="artwork" width="120" height="120" alt="" @error="pictureFailed=true"/>
         </div>
-      </section>
-    </Transition>
-  </section>
+      </RouterLink>
+    </template>
+    <section id="archive">
+      <header :class="lead ? 'section-line' : 'archive-heading'">
+        <h2 v-if="lead">近期文章</h2>
+        <template v-else>
+          <h1>{{archive ? '归档' : index.filter.slug ? '筛选结果' : '所有文章'}}</h1>
+          <span class="total">共 {{index.rows.length}} 篇</span>
+        </template>
+        <div class="filters" ref="filters" @keydown.esc="closeMenu">
+          <button id="category" ref="categoryButton" :aria-expanded="menu" aria-controls="categories" @click="menu=!menu">
+            <span>{{ index.filter.name }}</span><svg aria-hidden="true"><use href="#down"/></svg>
+          </button>
+          <div id="categories" :hidden="!menu">
+            <button v-for="c in index.categories" :key="c.slug" :aria-pressed="c.slug===index.filter.slug" @click="select(c.slug)">
+              {{ c.name }}<span class="mono">{{ c.count }}</span>
+            </button>
+          </div>
+          <button id="sort" :class="{asc:ascending}" @click="router.push({query:{...route.query,sort:ascending?undefined:'asc'}})">
+            <svg aria-hidden="true"><use href="#order"/></svg>{{ ascending?'最早优先':'最新优先' }}
+          </button>
+        </div>
+        <JournalSwitch v-if="!lead" :timeline="timeline"/>
+      </header>
+      <div id="entries" :class="journal ? 'journal' : timeline ? 'vine' : 'catalog'">
+        <svg v-if="timeline && index.rows.length" class="stem" viewBox="0 0 44 100" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M23 0 C7 14 38 27 21 43 C5 58 39 73 22 100" vector-effect="non-scaling-stroke"/>
+          <path d="M27 0 C11 14 42 27 25 43 C9 58 43 73 26 100" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <section v-for="[year,items] in index.years" :key="year" :class="journal?'journal-year':'year'">
+          <h2 v-if="journal">{{ year }}</h2>
+          <header v-else>
+            <svg v-if="timeline" aria-hidden="true"><use href="#vine"/></svg>
+            <h3>{{year}}</h3><small>{{items.length}} 篇</small>
+          </header>
+          <RouterLink v-for="post in items" :key="post.id" :to="postLink(post)" :class="{entry:journal}">
+            <template v-if="journal">
+              <div class="entry-head">
+                <h3><span v-for="(part,i) in segments(post.title)" :key="i" :class="{word:/^[\p{Script=Han}]{2,4}$/u.test(part)}">{{part}}</span></h3>
+                <span class="meta"><time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time><ReadingMinutes :post="post"/></span>
+              </div>
+              <p v-if="post.summary">{{ post.summary }}</p>
+            </template>
+            <template v-else>
+              <time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time>
+              <span><span v-for="(part,i) in segments(post.title)" :key="i" :class="{word:/^[\p{Script=Han}]{2,4}$/u.test(part)}">{{part}}</span></span>
+              <small>{{post.category?.name || '未分类'}}</small>
+            </template>
+          </RouterLink>
+        </section>
+        <p v-if="!index.rows.length" class="empty">暂时没有更多文章。</p>
+      </div>
+      <RouterLink v-if="journal && posts.length" class="more" :to="{query:{...route.query,view:'timeline'}}">按年份浏览 <svg aria-hidden="true"><use href="#go"/></svg></RouterLink>
+    </section>
+  </template>
 </template>

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 148" fill="none" stroke="#22362c" stroke-linejoin="round">
+<rect width="148" height="148" fill="#e0e6d9" stroke="none"/>
+<g font-family="Consolas,monospace" font-size="7" font-weight="bold" fill="#22362c" stroke="none"><text x="9" y="14">CHANGE</text><text x="9" y="22">LOG</text><text x="120" y="138">CDC</text></g>
+<path d="M28 74h58V37h30M86 74v37h30M86 74h30" stroke-dasharray="3 2"/>
+<g fill="#22362c"><path d="M12 45h46v6H12zm0 25h46v7H12zm0 26h46v6H12z"/></g>
+<g fill="#f7f5ee"><path d="M12 36h46v12H12zm0 25h46v12H12zm0 26h46v12H12z"/>
+<path d="M106 37l13-7 13 7v12l-13 7-13-7zM106 74l13-7 13 7v12l-13 7-13-7zM106 111l13-7 13 7v12l-13 7-13-7z"/></g>
+<path d="M106 37l13 7 13-7m-13 7v12M106 74l13 7 13-7m-13 7v12M106 111l13 7 13-7m-13 7v12M18 42h22m-22 25h14M18 93h32"/>
+<circle cx="86" cy="74" r="5" fill="#88b58c"/>
+</svg>

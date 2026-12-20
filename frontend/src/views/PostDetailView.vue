@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { journalDate, minutesFor, newestFirst } from '@/services/journal'
 import { articleMarkdown } from '@/services/sideNotes'
 import { visit } from '@/services/keepsakes'
 import { useSideNotes } from '@/composables/useSideNotes'
-import { ArrowLeft, ArrowRight, BookOpen, ChevronDown, X } from '@lucide/vue'
+import { ArrowLeft, ArrowRight, BookOpen, X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 
 import PostComments from '@/components/PostComments.vue'
 import { articleScrollBehavior, useArticleToc, useReadingProgress } from '@/composables/useArticleToc'
@@ -15,7 +16,7 @@ import {
   type PostDetailResponse,
   type SiteProfileResponse,
 } from '@/services/api'
-import { articleCoverUrl, formatFullDate, postDate, readingMinutes } from '@/services/format'
+import { articleCoverUrl, postDate } from '@/services/format'
 import { absoluteUrl, setPageMeta } from '@/services/seo'
 
 interface TocItem {
@@ -32,6 +33,7 @@ interface LightboxImage {
 }
 
 const route = useRoute()
+const router = useRouter()
 const post = ref<PostDetailResponse | null>(null)
 const profile = ref<SiteProfileResponse | null>(null)
 const loading = ref(true)
@@ -90,7 +92,23 @@ watch(postContentRef, (body, _, cleanup) => {
   observer.observe(end)
   cleanup(() => observer.disconnect())
 }, { flush: 'post' })
-const minutes = computed(() => readingMinutes(cleanMarkdown.value))
+const minutes = computed(() => minutesFor(cleanMarkdown.value))
+const nextPost = ref<{slug:string, title:string}>()
+async function loadNext(id:number) {
+  try {
+    const posts = newestFirst(await api.publicPosts())
+    const index = posts.findIndex(item => item.id === id)
+    if (index >= 0 && posts.length > 1 && post.value?.id === id) nextPost.value = posts[(index+1) % posts.length]
+  } catch { /* The article can be read without a suggestion. */ }
+}
+function replaceBrokenImage(event:Event) {
+  const image = event.target
+  if (!(image instanceof HTMLImageElement)) return
+  const note = document.createElement('span')
+  note.className='missing-image'
+  note.textContent = image.alt ? '图片暂不可用 · ' + image.alt : '图片暂不可用'
+  image.replaceWith(note)
+}
 
 function normalizeText(value: string) {
   return value.replace(/\s+/g, ' ').trim().toLowerCase()
@@ -132,6 +150,7 @@ function renderMarkdown(markdown: string): { html: string; toc: TocItem[] } {
   const tokens = md.parse(markdown, {})
   const toc: TocItem[] = []
 
+  let chapter = 0
   const end = tokens.findIndex(token => token.type === 'footnote_block_open')
   tokens.forEach((token, index) => {
     if (end !== -1 && index >= end) return
@@ -145,7 +164,7 @@ function renderMarkdown(markdown: string): { html: string; toc: TocItem[] } {
       return
     }
 
-    const id = `section-${toc.length + 1}`
+    const id = token.tag === 'h2' ? 'part' + chapter++ : 'sub-' + (toc.length + 1)
     token.attrSet('id', id)
     token.attrSet('tabindex', '-1')
     toc.push({ id, level: token.tag === 'h2' ? 2 : 3, text })
@@ -165,9 +184,7 @@ function articleDescription(item: PostDetailResponse) {
 }
 
 function setArticleMeta(item: PostDetailResponse) {
-  const siteName = profile.value?.siteName?.trim()
-    || profile.value?.displayName?.trim()
-    || DEFAULT_SITE_PROFILE.siteName
+  const siteName = DEFAULT_SITE_PROFILE.siteName
   setPageMeta({
     title: `${item.title} - ${siteName}`,
     description: articleDescription(item),
@@ -182,7 +199,7 @@ function preferredScrollBehavior(): ScrollBehavior {
 }
 
 function returnToTop() {
-  window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search)
+  void router.replace({path:route.path, query:route.query, hash:''})
   document.getElementById('post-title')?.focus({ preventScroll: true })
   window.scrollTo({ top: 0, behavior: preferredScrollBehavior() })
 }
@@ -200,14 +217,13 @@ function decodeHashId(hash: string) {
   }
 }
 
-function scrollToHeading(id: string, updateHash = true) {
+function scrollToHeading(id: string) {
   // 标题 id 可能来自 URL hash，未转义直接拼进选择器会让 querySelector 抛 SyntaxError
+  const legacy = /^section-(\d+)$/.exec(id)
+  if (legacy) id = tocItems.value[Number(legacy[1])-1]?.id || id
   const heading = postContentRef.value?.querySelector<HTMLElement>(`#${CSS.escape(id)}`)
   if (!heading) {
     return
-  }
-  if (updateHash) {
-    window.history.replaceState(window.history.state, '', `#${id}`)
   }
   heading.focus({ preventScroll: true })
   heading.scrollIntoView({
@@ -222,7 +238,8 @@ function handleTocLinkClick(event: MouseEvent, id: string) {
   }
   event.preventDefault()
   tocOpen.value = false
-  scrollToHeading(id)
+  if (route.hash === '#' + id) void nextTick(() => scrollToHeading(id))
+  else void router.replace({path:route.path, query:route.query, hash:'#'+id})
 }
 
 function handleDocumentPointerDown(event: PointerEvent) {
@@ -291,13 +308,15 @@ async function load() {
   lightboxImage.value = null
   try {
     const [postData, profileData] = await Promise.all([
-      api.publicPost(slug),
+      api.publicPost(encodeURIComponent(slug)),
       profile.value ? Promise.resolve(profile.value) : api.publicSiteProfile().catch(() => null),
     ])
     if (requestId !== loadRequestId) {
       return
     }
     post.value = postData
+    nextPost.value = undefined
+    void loadNext(postData.id)
     profile.value = profileData
     setArticleMeta(postData)
     loading.value = false
@@ -305,9 +324,10 @@ async function load() {
     if (requestId !== loadRequestId) {
       return
     }
+    postContentRef.value?.querySelectorAll<HTMLElement>('pre,table').forEach(node => node.tabIndex=0)
     const hashHeadingId = decodeHashId(route.hash)
     if (hashHeadingId) {
-      scrollToHeading(hashHeadingId, false)
+      scrollToHeading(hashHeadingId)
     }
   } catch (error) {
     if (requestId !== loadRequestId) {
@@ -340,6 +360,7 @@ onBeforeUnmount(() => {
 })
 
 watch(() => route.params.slug, load)
+watch(() => route.hash, hash => { if (hash && !loading.value) scrollToHeading(decodeHashId(hash)) })
 </script>
 
 <template>
@@ -354,47 +375,9 @@ watch(() => route.params.slug, load)
     <span>它可能尚未发布，或者地址已经发生变化。</span>
     <RouterLink class="public-state-action" to="/">返回首页</RouterLink>
   </div>
-  <div v-else class="post-detail-shell">
-    <aside
-      v-if="tocItems.length"
-      ref="tocControlRef"
-      class="article-toc-dock"
-      :class="{ open: tocOpen }"
-      aria-label="文章目录控件"
-    >
-      <strong class="article-toc-title">文章目录</strong>
-      <button
-        ref="tocTriggerRef"
-        type="button"
-        class="article-toc-trigger"
-        :aria-expanded="tocOpen"
-        aria-controls="article-toc-panel"
-        aria-label="文章目录"
-        title="文章目录"
-        @click="toggleToc"
-      >
-        文章目录 <ChevronDown :size="17" aria-hidden="true" />
-      </button>
-      <nav ref="tocPanelRef" id="article-toc-panel" class="article-toc-links" aria-label="文章目录">
-        <a
-          v-for="item in tocItems"
-          :key="item.id"
-          :href="`#${item.id}`"
-          :class="['toc-link', `level-${item.level}`, { active: activeHeadingId === item.id }]"
-          :aria-current="activeHeadingId === item.id ? 'location' : undefined"
-          @click="handleTocLinkClick($event, item.id)"
-        >
-          {{ item.text }}
-        </a>
-      </nav>
-      <div class="reading-progress">
-        <progress aria-label="阅读进度" max="100" :value="readingProgress"></progress>
-        <span>{{ readingProgress }}%</span>
-      </div>
-    </aside>
-
-    <article class="post-detail" aria-labelledby="post-title">
-    <header class="post-detail-head">
+  <div v-else class="journal-reader">
+    <article aria-labelledby="post-title">
+    <header class="article-top">
       <RouterLink
         v-if="post.seriesContext"
         class="series-post-breadcrumb"
@@ -405,18 +388,28 @@ watch(() => route.params.slug, load)
         <small>第 {{ post.seriesContext.currentChapterNumber }} / {{ post.seriesContext.chapterCount }} 章</small>
       </RouterLink>
       <h1 id="post-title" tabindex="-1">{{ post.title }}</h1>
-      <div class="post-meta" aria-label="文章信息">
-        <span>{{ formatFullDate(postDate(post)) }}</span>
-        <span>{{ post.category?.name || '未分类' }}</span>
-        <span>约 {{ minutes }} 分钟</span>
+      <div aria-label="文章信息">
+        <time :datetime="postDate(post) || undefined">{{ journalDate(postDate(post), true) }}</time>
+        <span>{{ post.category?.name || '未分类' }}</span><span>{{ minutes }} 分钟</span>
       </div>
-      <p v-if="post.summary" class="article-lead">{{ post.summary }}</p>
     </header>
-
-    <section class="post-content-column" aria-label="文章正文">
+    <div v-if="tocItems.length" ref="tocControlRef" class="toc" :class="{open:tocOpen}">
+      <button ref="tocTriggerRef" class="toc-trigger" :aria-expanded="tocOpen"
+        aria-controls="article-toc-panel" aria-label="文章目录" @click="toggleToc">
+        <svg aria-hidden="true"><use href="#lines"/></svg>目录
+      </button>
+      <div v-show="tocOpen" id="article-toc-panel" class="toc-items" ref="tocPanelRef">
+        <a v-for="item in tocItems" :key="item.id" :href="'#'+item.id"
+          :class="{subsection:item.level===3}" :aria-current="activeHeadingId===item.id?'location':undefined"
+          @click="handleTocLinkClick($event, item.id)">{{item.text}}</a>
+      </div>
+    </div>
+    <progress v-if="readingProgress" class="journal-progress" aria-label="阅读进度" max="100" :value="readingProgress"></progress>
+    <section aria-label="文章正文">
       <div
         ref="postContentRef"
-        class="markdown-body post-content"
+        class="prose post-content"
+        @error.capture="replaceBrokenImage"
         @click="openLightboxFromEvent"
         @keydown="openLightboxFromEvent"
       >
@@ -456,34 +449,14 @@ watch(() => route.params.slug, load)
       <span v-else class="series-post-navigation-placeholder"></span>
     </nav>
 
-    <footer v-if="profile" class="post-detail-footer">
-      <section class="post-author-card" aria-labelledby="post-author-heading">
-        <img
-          v-if="profile.avatarUrl"
-          :src="profile.avatarUrl"
-          :alt="`${profile.displayName} 的头像`"
-          width="64"
-          height="64"
-          loading="lazy"
-          decoding="async"
-        />
-        <div class="post-author-copy">
-          <small>关于作者</small>
-          <h2 id="post-author-heading">{{ profile.displayName }}</h2>
-          <p v-if="profile.bio || profile.slogan">{{ profile.bio || profile.slogan }}</p>
-        </div>
-        <RouterLink class="post-author-link" to="/about" :aria-label="`查看作者：${profile.displayName}`">
-          查看作者
-        </RouterLink>
-      </section>
-    </footer>
-
     <PostComments v-if="post.commentsEnabled" :slug="post.slug" />
-
-    <nav class="article-end" aria-label="阅读导航">
-      <RouterLink to="/">← 返回首页</RouterLink>
-      <button type="button" @click="returnToTop">回到顶部 ↑</button>
+    <nav class="read-footer" aria-label="阅读导航">
+      <RouterLink to="/">← 回首页</RouterLink>
+      <RouterLink v-if="nextPost && !post.seriesContext" :to="{name:'post-detail',params:{slug:nextPost.slug}}">{{ nextPost.title }} →</RouterLink>
     </nav>
+    <button class="return" :class="{visible:readingProgress>6}" aria-label="回到顶部" @click="returnToTop">
+      <svg aria-hidden="true"><use href="#up"/></svg><span>回到顶部</span>
+    </button>
 
       <Teleport to="body">
       <div

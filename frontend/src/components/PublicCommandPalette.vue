@@ -18,7 +18,8 @@ import { useRoute, useRouter } from 'vue-router'
 import type { PublicThemeMode } from '@/composables/usePublicTheme'
 import { articleScrollBehavior } from '@/composables/useArticleToc'
 import { api, type PostSummaryResponse } from '@/services/api'
-import { formatDate, postDate } from '@/services/format'
+import { postDate } from '@/services/format'
+import { journalDate } from '@/services/journal'
 
 const props = defineProps<{
   open: boolean
@@ -355,7 +356,7 @@ function trapFocus(event: KeyboardEvent) {
 
 function postMeta(post: PostSummaryResponse) {
   return [
-    formatDate(postDate(post)),
+    journalDate(postDate(post), true),
     post.category?.name,
   ].filter(Boolean).join(' · ')
 }

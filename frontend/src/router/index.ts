@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { DEFAULT_SITE_PROFILE } from '@/config/site'
 import { useAuthStore } from '@/stores/auth'
 
+const JournalLayout = () => import('@/layouts/JournalLayout.vue')
 const PublicLayout = () => import('@/layouts/PublicLayout.vue')
 const AdminLayout = () => import('@/layouts/AdminLayout.vue')
 const HomeView = () => import('@/views/HomeView.vue')
@@ -26,7 +27,7 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      component: PublicLayout,
+      component: JournalLayout,
       children: [
         {
           path: '',
@@ -36,16 +37,29 @@ const router = createRouter({
         {
           path: 'archive',
           name: 'archive',
-          redirect: (to) => ({
-            name: 'home',
-            query: { ...to.query, view: 'timeline' },
-          }),
+          component: HomeView,
         },
         {
           path: 'posts/:slug',
           name: 'post-detail',
           component: PostDetailView,
         },
+        {
+          path: 'books',
+          name: 'books',
+          component: () => import('@/views/BooksView.vue'),
+        },
+        {
+          path: 'about',
+          name: 'about',
+          component: AboutView,
+        },
+      ],
+    },
+    {
+      path: '/',
+      component: PublicLayout,
+      children: [
         {
           path: 'series',
           name: 'series',
@@ -68,16 +82,6 @@ const router = createRouter({
             name: 'explore',
             query: { ...to.query, type: 'category' },
           }),
-        },
-        {
-          path: 'books',
-          name: 'books',
-          component: () => import('@/views/BooksView.vue'),
-        },
-        {
-          path: 'about',
-          name: 'about',
-          component: AboutView,
         },
         {
           path: ':pathMatch(.*)*',
@@ -158,6 +162,8 @@ const router = createRouter({
     if (savedPosition) {
       return savedPosition
     }
+    // Article anchors are resolved once the asynchronous Markdown is ready.
+    if (to.hash && to.name === 'post-detail') return false
     if (to.hash) {
       return { el: to.hash, top: 110 }
     }
