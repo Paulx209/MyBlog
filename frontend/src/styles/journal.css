@@ -182,7 +182,8 @@
 .journal-root .catalog .year a{font-size:16px;padding:13px 0}
 .journal-root .year+.year{padding-top:34px}
 .journal-root .read .rail, .journal-root .read .layout>footer{display:none}
-.journal-root .read .layout{display:block;width:min(89%,730px)}
+.journal-root .read{--reader-width:730px}
+.journal-root .read .layout{display:block;width:min(89%,var(--reader-width))}
 .journal-root .read main{padding-top:clamp(20px,4.5vh,52px);padding-bottom:65px}
 .journal-root .readnav, .journal-root .read-footer{display:flex;align-items:center;color:var(--text);font-size:14px}
 .journal-root .readnav{gap:6px;margin:0 -10px 22px 0}
@@ -208,13 +209,25 @@
 .journal-root .prose pre code{font-size:inherit}
 .journal-root .prose table{display:block;overflow:auto;border-collapse:collapse;max-width:100%;font-size:.94em}
 .journal-root .prose th, .journal-root .prose td{padding:.5em .75em;border:1px solid var(--line);white-space:nowrap}
-.journal-root .prose a, .journal-root .toc a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:.24em}
-.journal-root .toc{position:fixed;top:13vh;left:clamp(16px,calc(50% - 604px),8vw);z-index:4}
-.journal-root .toc .toc-trigger{display:flex;align-items:center;gap:9px;width:max-content;min-height:44px;color:var(--soft);cursor:pointer;list-style:none;font-size:14px}
-.journal-root .toc .toc-trigger::-webkit-details-marker{display:none}
-.journal-root .toc>.toc-items{position:relative;background:var(--box);border:1px solid var(--line);font-size:14px;max-height:min(65svh,560px);max-width:min(88vw,350px);overflow:auto;padding:10px 16px;overscroll-behavior:contain;box-shadow:0 10px 35px #0001}
-.journal-root .toc a{display:flex;align-items:center;min-height:42px;color:var(--text);padding:5px 8px}
-.journal-root .toc a[aria-current]{color:var(--accent);font-weight:700;box-shadow:inset 2px 0 var(--accent)}
+.journal-root .prose a{color:var(--accent);text-decoration:underline;text-underline-offset:.24em}
+.journal-root .article-toc-dock {
+  --article-accent: var(--accent);
+  --article-offset: clamp(48px, 13vh, 120px);
+  --article-serif: var(--body);
+}
+.journal-root .article-toc-links .toc-link { color: var(--text); }
+@media (min-width: 1240px) {
+  /* Keep the directory in the left margin of the centered article. */
+  .journal-root .article-toc-dock {
+    position: fixed;
+    right: calc(50% + var(--reader-width) / 2);
+    width: min(230px, (100% - var(--reader-width)) / 2 - 90px);
+  }
+}
+@media (width < 1240px) {
+  .journal-root .article-toc-dock { top: 0; margin: 8px 0 0; }
+  .journal-root .article-toc-links .toc-link { min-height: 44px; padding-block: 11px; }
+}
 .journal-root .return{position:fixed;right:max(22px,calc(50% - 530px));bottom:7vh;color:var(--soft);visibility:hidden}
 .journal-root .return.visible{visibility:visible}
 .journal-root .return span{display:none}
@@ -255,16 +268,9 @@
   .journal-root .layout>footer small{margin:0;font-size:12px}
   .journal-root .layout>footer a{display:inline-flex;align-items:center;min-height:44px}
   .journal-root .hero h1{font-size:clamp(30px,5.7vw,43px)}
-  .journal-root .toc{position:relative;top:auto;left:auto;margin-top:7px}
-  .journal-root .toc .toc-trigger{min-width:100%}
-  .journal-root .toc .toc-trigger:after{content:"";margin-left:auto;border:1px solid var(--soft);border-width:0 1px 1px 0;transform:rotate(45deg);height:7px;width:7px}
-  .journal-root .toc.open .toc-trigger:after{transform:rotate(225deg)}
-  .journal-root .toc>.toc-items{max-height:58svh;max-width:none;box-shadow:none}
-  .journal-root .toc a{min-height:44px}
   .journal-root .return{position:static;visibility:visible;gap:7px;font-size:14px;margin-top:12px}
   .journal-root .return span{display:inline}
   .journal-root .prose{padding-top:0}
-  .journal-root .prose :is(h2,h3,h4){scroll-margin-top:20px}
   .journal-root .prose h2:first-child{margin-top:.8em}
   .journal-root .read main{padding-bottom:30px}
 }
@@ -404,10 +410,6 @@ html:has(.journal-root){scrollbar-gutter:auto}
 .journal-root .author-stage{padding:0}
 .journal-root .library>header h2{font-size:30px}
 .journal-root .card-writing a time{white-space:nowrap;font-family:inherit;font-variant-numeric:tabular-nums}
-.journal-root .toc a.subsection{padding-left:1.6em;font-size:13px}
-.journal-root .journal-progress{position:fixed;top:0;left:0;width:100%;height:2px;z-index:5;appearance:none;background:transparent;border:none;accent-color:var(--accent)}
-.journal-root .journal-progress::-webkit-progress-bar{background:transparent}
-.journal-root .journal-progress::-webkit-progress-value{background:var(--accent)}
 .journal-root .prose img{cursor:zoom-in}
 .journal-root .word{overflow-wrap:anywhere}
 .journal-root .duration:empty{display:inline-block;width:1px;height:1px}

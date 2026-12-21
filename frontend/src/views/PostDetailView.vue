@@ -393,18 +393,23 @@ watch(() => route.hash, hash => { if (hash && !loading.value) scrollToHeading(de
         <span>{{ post.category?.name || '未分类' }}</span><span>{{ minutes }} 分钟</span>
       </div>
     </header>
-    <div v-if="tocItems.length" ref="tocControlRef" class="toc" :class="{open:tocOpen}">
-      <button ref="tocTriggerRef" class="toc-trigger" :aria-expanded="tocOpen"
-        aria-controls="article-toc-panel" aria-label="文章目录" @click="toggleToc">
-        <svg aria-hidden="true"><use href="#lines"/></svg>目录
+    <aside v-if="tocItems.length" ref="tocControlRef" class="article-toc-dock" :class="{ open: tocOpen }">
+      <strong class="article-toc-title">文章目录</strong>
+      <button ref="tocTriggerRef" type="button" class="article-toc-trigger" :aria-expanded="tocOpen"
+        aria-controls="article-toc-panel" @click="toggleToc">
+        <svg aria-hidden="true"><use href="#lines" /></svg>文章目录
       </button>
-      <div v-show="tocOpen" id="article-toc-panel" class="toc-items" ref="tocPanelRef">
-        <a v-for="item in tocItems" :key="item.id" :href="'#'+item.id"
-          :class="{subsection:item.level===3}" :aria-current="activeHeadingId===item.id?'location':undefined"
-          @click="handleTocLinkClick($event, item.id)">{{item.text}}</a>
+      <nav id="article-toc-panel" ref="tocPanelRef" class="article-toc-links" aria-label="文章目录">
+        <a v-for="item in tocItems" :key="item.id" :href="'#' + item.id"
+          :class="['toc-link', 'level-' + item.level, { active: activeHeadingId === item.id }]"
+          :aria-current="activeHeadingId === item.id ? 'location' : undefined"
+          @click="handleTocLinkClick($event, item.id)">{{ item.text }}</a>
+      </nav>
+      <div class="reading-progress">
+        <progress aria-label="阅读进度" max="100" :value="readingProgress"></progress>
+        <span aria-hidden="true">{{ readingProgress }}%</span>
       </div>
-    </div>
-    <progress v-if="readingProgress" class="journal-progress" aria-label="阅读进度" max="100" :value="readingProgress"></progress>
+    </aside>
     <section aria-label="文章正文">
       <div
         ref="postContentRef"

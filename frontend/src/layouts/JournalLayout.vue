@@ -153,7 +153,7 @@ watch(() => route.path, (path,before) => {
               <button class="search-btn" title="搜索文章 (Ctrl K)" aria-label="搜索文章" aria-keyshortcuts="Control+k Meta+k" @click="search">
                 <svg aria-hidden="true"><use href="#find"/></svg><span>搜索</span><kbd>Ctrl K</kbd>
               </button>
-              <JournalSnow/>
+              <JournalSnow v-if="route.name === 'home' && route.query.view !== 'timeline'" />
               <button class="mode" :title="title" :aria-label="title" @click="toggleThemeMode">
                 <svg><use :href="dark?'#sun':'#moon'"/></svg>
               </button>
@@ -163,7 +163,6 @@ watch(() => route.path, (path,before) => {
         <main ref="main" id="main" tabindex="-1">
           <div v-if="article" class="readnav">
             <RouterLink :to="back.path"><svg><use href="#back"/></svg>返回{{back.name}}</RouterLink>
-            <JournalSnow/>
             <button class="mode" :title="title" :aria-label="title" @click="toggleThemeMode"><svg><use :href="dark?'#sun':'#moon'"/></svg></button>
             <button class="search-btn" aria-label="搜索文章" @click="search"><svg><use href="#find"/></svg></button>
           </div>
