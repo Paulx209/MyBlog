@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { buildTrail } from './activityTrail'
-import { journalDate, journalIndex, newestFirst, minutesFor } from './journal'
+import { journalDate, journalIndex, newestFirst, minutesFor, summaryVersions } from './journal'
+import { journalSummaries } from '@/config/journalSummaries'
 import type { PostSummaryResponse } from './api'
 import { articleMarkdown } from './sideNotes'
 
@@ -21,6 +22,21 @@ it('includes the lead exactly once across home, category and chronological views
     expect(filtered.lead).toBeUndefined()
   }
   expect(sample[0].id).toBe(1)
+})
+it('offers complete homepage sentences from longest to shortest for matching summaries', () => {
+  for (const [slug, { original, versions }] of Object.entries(journalSummaries)) {
+    expect(summaryVersions({slug, summary:original})).toEqual(versions)
+    expect(versions[0].length).toBeGreaterThan(versions[1].length)
+    expect(versions[1].length).toBeGreaterThan(versions[2].length)
+    for (const text of versions) expect(text).toMatch(/^[^。\n]+。$/)
+  }
+})
+it('respects edited, new and blank summaries', () => {
+  const slug = 'mysql-redis-consistency'
+  expect(summaryVersions({slug, summary:' 改写后的摘要。 '})).toEqual(['改写后的摘要。'])
+  expect(summaryVersions({slug:'new', summary:'新文章。'})).toEqual(['新文章。'])
+  expect(summaryVersions({slug, summary:'  '})).toEqual([])
+  expect(summaryVersions({slug, summary:null})).toEqual([])
 })
 it('uses Chinese civil dates and a minimum one minute estimate', () => {
   expect(journalDate(sample[0].publishedAt,true)).toBe('2021年8月9日')

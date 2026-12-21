@@ -13,7 +13,7 @@ function destination(vine:boolean) {
       <svg aria-hidden="true"><use href="#grid"/></svg>
     </RouterLink>
     <RouterLink :to="destination(true)" :aria-current="timeline ? 'page' : false"
-      aria-label="时间线浏览" title="按年份浏览">
+      aria-label="时间线浏览" title="时间线浏览">
       <svg aria-hidden="true"><use href="#vine"/></svg>
     </RouterLink>
   </div>

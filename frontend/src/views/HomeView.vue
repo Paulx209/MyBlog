@@ -1,27 +1,24 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, ref, watch, nextTick} from 'vue'
-import {useRoute, useRouter} from 'vue-router'
+import {computed, onMounted, ref} from 'vue'
+import {useRoute} from 'vue-router'
 import {api, type PostSummaryResponse} from '@/services/api'
 import {journalDate, journalIndex, newestFirst} from '@/services/journal'
 import JournalSwitch from '@/components/JournalSwitch.vue'
+import JournalSummary from '@/components/JournalSummary.vue'
 import ReadingMinutes from '@/components/ReadingMinutes.vue'
 import cache from '@/assets/journal/cache.svg'
 import cdc from '@/assets/journal/cdc.svg'
 
 const route = useRoute()
-const router = useRouter()
 const posts = ref<PostSummaryResponse[]>([])
 const loading = ref(true)
 const failed = ref(false)
-const menu = ref(false)
-const filters = ref<HTMLElement>()
-const categoryButton = ref<HTMLButtonElement>()
 const pictureFailed = ref(false)
 const archive = computed(() => route.name === 'archive')
 const timeline = computed(() => archive.value ? route.query.view !== 'list' : route.query.view === 'timeline')
 const journal = computed(() => !archive.value && !timeline.value)
-const ascending = computed(() => route.query.sort === 'asc')
-const index = computed(() => journalIndex(posts.value,route.query.category,ascending.value,journal.value))
+// Keep saved category and sort links working without the old toolbar.
+const index = computed(() => journalIndex(posts.value,route.query.category,route.query.sort === 'asc',journal.value))
 const lead = computed(() => index.value.lead)
 const artwork = computed(() => {
   switch (lead.value?.slug) {
@@ -36,17 +33,6 @@ const words = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh-CN',
 function segments(title:string) {
   return words ? Array.from(words.segment(title), s => s.segment) : [title]
 }
-function outside(event:Event) {
-  if (event.target instanceof Node && !filters.value?.contains(event.target)) menu.value=false
-}
-function closeMenu() {
-  menu.value=false
-  nextTick(() => categoryButton.value?.focus({preventScroll:true}))
-}
-async function select(slug:string) {
-  await router.push({query:{...route.query,category:slug || undefined}})
-  closeMenu()
-}
 async function load() {
   failed.value=false
   loading.value=true
@@ -54,16 +40,7 @@ async function load() {
   catch { failed.value=true }
   finally { loading.value=false }
 }
-watch(() => route.fullPath, () => {menu.value=false})
-onMounted(() => {
-  document.addEventListener('click',outside)
-  document.addEventListener('focusin',outside)
-  void load()
-})
-onBeforeUnmount(() => {
-  document.removeEventListener('click',outside)
-  document.removeEventListener('focusin',outside)
-})
+onMounted(load)
 </script>
 
 <template>
@@ -77,34 +54,19 @@ onBeforeUnmount(() => {
       </div>
       <RouterLink class="hero" :to="postLink(lead)">
         <time :datetime="lead.publishedAt || undefined"><template v-for="(part,i) in verticalDate" :key="i"><span v-if="i%2">{{part}}</span><template v-else>{{part}}</template></template></time>
-        <h1>{{ lead.title }}</h1>
-        <div class="lead-body">
-          <p v-if="lead.summary">{{ lead.summary }}</p>
-          <img v-if="artwork && !pictureFailed" class="print" :src="artwork" width="120" height="120" alt="" @error="pictureFailed=true"/>
+        <div class="lead-copy">
+          <h1>{{ lead.title }}</h1>
+          <JournalSummary :post="lead"/>
         </div>
+        <img v-if="artwork && !pictureFailed" class="print" :src="artwork" width="120" height="120" alt="" @error="pictureFailed=true"/>
       </RouterLink>
     </template>
     <section id="archive">
-      <header :class="lead ? 'section-line' : 'archive-heading'">
-        <h2 v-if="lead">近期文章</h2>
-        <template v-else>
-          <h1>{{archive ? '归档' : index.filter.slug ? '筛选结果' : '所有文章'}}</h1>
-          <span class="total">共 {{index.rows.length}} 篇</span>
-        </template>
-        <div class="filters" ref="filters" @keydown.esc="closeMenu">
-          <button id="category" ref="categoryButton" :aria-expanded="menu" aria-controls="categories" @click="menu=!menu">
-            <span>{{ index.filter.name }}</span><svg aria-hidden="true"><use href="#down"/></svg>
-          </button>
-          <div id="categories" :hidden="!menu">
-            <button v-for="c in index.categories" :key="c.slug" :aria-pressed="c.slug===index.filter.slug" @click="select(c.slug)">
-              {{ c.name }}<span class="mono">{{ c.count }}</span>
-            </button>
-          </div>
-          <button id="sort" :class="{asc:ascending}" @click="router.push({query:{...route.query,sort:ascending?undefined:'asc'}})">
-            <svg aria-hidden="true"><use href="#order"/></svg>{{ ascending?'最早优先':'最新优先' }}
-          </button>
-        </div>
-        <JournalSwitch v-if="!lead" :timeline="timeline"/>
+      <h2 v-if="lead" class="section-line">近期文章</h2>
+      <header v-else class="archive-heading">
+        <h1>{{ index.filter.slug ? index.filter.name : archive ? '归档' : '所有文章' }}</h1>
+        <span class="total">共 {{index.rows.length}} 篇</span>
+        <JournalSwitch :timeline="timeline"/>
       </header>
       <div id="entries" :class="journal ? 'journal' : timeline ? 'vine' : 'catalog'">
         <svg v-if="timeline && index.rows.length" class="stem" viewBox="0 0 44 100" preserveAspectRatio="none" aria-hidden="true">
@@ -119,11 +81,9 @@ onBeforeUnmount(() => {
           </header>
           <RouterLink v-for="post in items" :key="post.id" :to="postLink(post)" :class="{entry:journal}">
             <template v-if="journal">
-              <div class="entry-head">
-                <h3><span v-for="(part,i) in segments(post.title)" :key="i" :class="{word:/^[\p{Script=Han}]{2,4}$/u.test(part)}">{{part}}</span></h3>
-                <span class="meta"><time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time><ReadingMinutes :post="post"/></span>
-              </div>
-              <p v-if="post.summary">{{ post.summary }}</p>
+              <h3><span v-for="(part,i) in segments(post.title)" :key="i" :class="{word:/^[\p{Script=Han}]{2,4}$/u.test(part)}">{{part}}</span></h3>
+              <JournalSummary :post="post"/>
+              <span class="meta"><time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time><ReadingMinutes :post="post"/></span>
             </template>
             <template v-else>
               <time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time>
@@ -134,7 +94,6 @@ onBeforeUnmount(() => {
         </section>
         <p v-if="!index.rows.length" class="empty">暂时没有更多文章。</p>
       </div>
-      <RouterLink v-if="journal && posts.length" class="more" :to="{query:{...route.query,view:'timeline'}}">按年份浏览 <svg aria-hidden="true"><use href="#go"/></svg></RouterLink>
     </section>
   </template>
 </template>

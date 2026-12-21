@@ -1,4 +1,12 @@
 import type { PostSummaryResponse } from './api'
+import { journalSummaries } from '@/config/journalSummaries'
+
+export function summaryVersions(post: Pick<PostSummaryResponse, 'slug' | 'summary'>): readonly string[] {
+  const summary = post.summary?.trim()
+  if (!summary) return []
+  const captions = journalSummaries[post.slug]
+  return captions?.original === summary ? captions.versions : [summary]
+}
 
 export function journalDate(value?: string | null, year = false) {
   const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '')
