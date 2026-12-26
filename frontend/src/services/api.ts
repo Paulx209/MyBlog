@@ -170,6 +170,11 @@ export interface ActivityDay {
   spans: { start: number, end: number, category: ActivityCategory }[]
 }
 
+export interface DeskSnapshot {
+  checkedAt: number
+  activities: (PresenceActivityResponse & { lastActiveAt: string })[]
+}
+
 export interface PresenceStatusResponse {
   online: boolean
   lastSeenAt?: string | null
@@ -630,6 +635,15 @@ export const api = {
       || !('weather_code' in current) || typeof current.weather_code !== 'number' || !Number.isInteger(current.weather_code)
       || !('is_day' in current) || (current.is_day !== 0 && current.is_day !== 1)) return null
     return { degrees: Math.round(current.temperature_2m), code: current.weather_code, day: current.is_day === 1 }
+  },
+  async publicDesk(signal: AbortSignal) {
+    const response = await fetchWithDiagnostics('/desk-status.json', {
+      cache: 'no-store', credentials: 'omit', signal,
+    }, { timeoutMs: 8000 })
+    if (!response.ok) throw new Error('桌面状态暂不可用')
+    const data: DeskSnapshot = await response.json()
+    if (!Number.isFinite(data.checkedAt) || !Array.isArray(data.activities)) throw new Error('桌面状态格式错误')
+    return { data, now: (Date.parse(response.headers.get('date') || '') || Date.now()) / 1000 }
   },
   publicPresence() {
     return sharedPublicRequest<PresenceStatusResponse>('/api/presence')

@@ -6,6 +6,7 @@ import KeepsakeAlbum from '@/components/KeepsakeAlbum.vue'
 import { journalDate } from '@/services/journal'
 import { visit } from '@/services/keepsakes'
 import CardActivity from '@/components/CardActivity.vue'
+import CardDesk from '@/components/CardDesk.vue'
 import CardJournal from '@/components/CardJournal.vue'
 import CardClock from '@/components/CardClock.vue'
 import CardLandscape from '@/components/CardLandscape.vue'
@@ -32,6 +33,14 @@ const signature = computed(() => (slogan.value || bio.value)?.replace(/([a-z])�
 const sky = ref(cardSky(new Date()))
 const days = ref(0)
 const back = ref(false)
+const deskOpen = ref(false)
+const body = ref<HTMLElement>()
+
+async function closeDesk() {
+  deskOpen.value = false
+  await nextTick()
+  body.value?.querySelector<HTMLButtonElement>('.desk-trigger')?.focus({ preventScroll: true })
+}
 const frontButton = ref<HTMLButtonElement>()
 const backButton = ref<HTMLButtonElement>()
 const keepsakes = ref<InstanceType<typeof KeepsakeAlbum>>()
@@ -77,6 +86,7 @@ function showGreeting(text: string) {
 }
 
 async function flip() {
+  deskOpen.value = false
   greeting.value = ''
   back.value = !back.value
   await nextTick()
@@ -155,7 +165,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="author-stage" @pointermove="tilt" @pointerleave="resetTilt" @keydown.esc="back && flip()">
+  <div class="author-stage" @pointermove="tilt" @pointerleave="resetTilt" @keydown.esc="deskOpen ? closeDesk() : back && flip()">
     <div class="author-tilt" :class="{ 'showing-back': back }">
       <div class="author-card" :class="{ 'is-flipped': back }">
         <section class="card-face card-front" :inert="back" aria-labelledby="card-name">
@@ -175,7 +185,7 @@ onUnmounted(() => {
               :beijing="/^北京市?$/.test(profile.location?.trim() || '')"
               @sky-change="sky = $event"
             />
-            <div class="card-body">
+            <div ref="body" class="card-body" :class="{ 'desk-open': deskOpen }">
               <div class="card-signature">
                 <h1 id="card-name">{{ displayName }}</h1>
                 <span v-if="signature">{{ signature }}</span>
@@ -186,12 +196,13 @@ onUnmounted(() => {
                 <span v-if="profile?.location"><MapPin :size="16" aria-hidden="true" />{{ profile.location }}</span>
                 <a v-if="profile?.email" :href="'mailto:' + profile.email"><Mail :size="16" aria-hidden="true" />{{ profile.email }}</a>
               </div>
-              <CardActivity :status="presence" :error="presenceError" />
+              <CardActivity :status="presence" :error="presenceError" @open="deskOpen = true" />
               <nav class="card-social" aria-label="作者的公开链接">
                 <a v-if="profile?.githubUrl" :href="profile.githubUrl" target="_blank" rel="noreferrer"><GitHubMark :size="17" />GitHub</a>
                 <a v-if="profile?.twitterUrl" :href="profile.twitterUrl" target="_blank" rel="noreferrer"><Send :size="16" />Twitter</a>
                 <a v-if="profile?.rssUrl" :href="profile.rssUrl" target="_blank" rel="noreferrer"><Rss :size="16" />RSS</a>
               </nav>
+              <CardDesk v-if="deskOpen" @close="closeDesk" />
             </div>
             <footer>
               <span><UsersRound :size="16" aria-hidden="true" />{{ presence ? presence.viewerCount + ' 人正在看' : '—' }}</span>
@@ -244,3 +255,8 @@ onUnmounted(() => {
   </div>
   <KeepsakeAlbum ref="keepsakes" />
 </template>
+
+<style scoped>
+.card-body { position: relative; }
+.card-body.desk-open > :not(.card-desk) { visibility: hidden; }
+</style>

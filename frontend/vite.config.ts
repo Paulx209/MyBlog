@@ -13,6 +13,10 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/desk-status.json': {
+        target: 'http://127.0.0.1:5268',
+        rewrite: () => '/status.json',
+      },
       '/api': 'http://localhost:8080',
       '/uploads': 'http://localhost:8080',
       '/rss.xml': 'http://localhost:8080',
