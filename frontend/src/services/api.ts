@@ -22,6 +22,7 @@ export interface CategoryResponse {
 }
 
 export interface PostSummaryResponse {
+  wordCount?: number
   id: number
   title: string
   slug: string

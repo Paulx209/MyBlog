@@ -5,7 +5,6 @@ import {api, type PostSummaryResponse} from '@/services/api'
 import {journalDate, journalIndex, newestFirst} from '@/services/journal'
 import JournalSwitch from '@/components/JournalSwitch.vue'
 import JournalSummary from '@/components/JournalSummary.vue'
-import ReadingMinutes from '@/components/ReadingMinutes.vue'
 import cache from '@/assets/journal/cache.svg'
 import cdc from '@/assets/journal/cdc.svg'
 
@@ -27,7 +26,7 @@ const artwork = computed(() => {
     default: return ''
   }
 })
-const verticalDate = computed(() => journalDate(lead.value?.publishedAt,true).split(/(\d{1,2}(?=[月日]))/))
+const counts = new Intl.NumberFormat('zh-CN')
 const postLink = (post:PostSummaryResponse) => ({name:'post-detail',params:{slug:post.slug}})
 const words = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh-CN',{granularity:'word'}) : null
 function segments(title:string) {
@@ -49,11 +48,15 @@ onMounted(load)
   <template v-else>
     <template v-if="lead">
       <div class="journal-title">
-        <strong>最新发布</strong><span>{{ lead.category?.name || '未分类' }}</span>
-        <ReadingMinutes :post="lead" :key="lead.id"/><JournalSwitch :timeline="false"/>
+        <strong>最新发布</strong>
+        <span class="lead-meta">
+          <span class="lead-category">{{ lead.category?.name || '未分类' }}</span>
+          <span v-if="lead.wordCount != null" class="word-count">{{ counts.format(lead.wordCount) }} 字</span>
+          <time :datetime="lead.publishedAt || undefined">{{ journalDate(lead.publishedAt) }}</time>
+        </span>
+        <JournalSwitch :timeline="false"/>
       </div>
       <RouterLink class="hero" :to="postLink(lead)">
-        <time :datetime="lead.publishedAt || undefined"><template v-for="(part,i) in verticalDate" :key="i"><span v-if="i%2">{{part}}</span><template v-else>{{part}}</template></template></time>
         <div class="lead-copy">
           <h1>{{ lead.title }}</h1>
           <JournalSummary :post="lead"/>
@@ -83,7 +86,7 @@ onMounted(load)
             <template v-if="journal">
               <h3><span v-for="(part,i) in segments(post.title)" :key="i" :class="{word:/^[\p{Script=Han}]{2,4}$/u.test(part)}">{{part}}</span></h3>
               <JournalSummary :post="post"/>
-              <span class="meta"><time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time><ReadingMinutes :post="post"/></span>
+              <span class="meta"><time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time><span v-if="post.wordCount != null" class="word-count">{{ counts.format(post.wordCount) }} 字</span></span>
             </template>
             <template v-else>
               <time :datetime="post.publishedAt || undefined">{{journalDate(post.publishedAt)}}</time>

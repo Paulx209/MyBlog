@@ -747,6 +747,10 @@ class BlogApiIntegrationTests {
         String slug = "integration-post-comment-toggle-" + System.currentTimeMillis();
         long postId = createPost(session, slug, "Toggle comments", "Summary", "Body", "PUBLISHED", null);
 
+        mockMvc.perform(get("/api/posts"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[?(@.id == " + postId + ")].wordCount").value(org.hamcrest.Matchers.contains(1)));
+
         mockMvc.perform(get("/api/posts/" + slug))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.commentsEnabled").value(false));
