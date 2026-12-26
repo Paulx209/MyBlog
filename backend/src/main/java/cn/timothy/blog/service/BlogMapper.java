@@ -46,7 +46,8 @@ public class BlogMapper {
             post.getPublishedAt(),
             post.getCreatedAt(),
             post.getUpdatedAt(),
-            toCategoryResponse(post.getCategory())
+            toCategoryResponse(post.getCategory()),
+            ArticleWordCount.count(post.getTitle(), post.getContentMarkdown())
         );
     }
 

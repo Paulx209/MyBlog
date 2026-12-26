@@ -13,6 +13,7 @@ public record PostSummaryResponse(
     LocalDateTime publishedAt,
     LocalDateTime createdAt,
     LocalDateTime updatedAt,
-    CategoryResponse category
+    CategoryResponse category,
+    int wordCount
 ) {
 }

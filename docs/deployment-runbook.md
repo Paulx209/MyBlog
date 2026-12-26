@@ -117,3 +117,13 @@ SPRING_FLYWAY_IGNORE_MIGRATION_PATTERNS='*:future' java -jar my-blog-previous.ja
 4. 确认无需继续使用新版聚合统计后再解除维护状态；若必须保留回退窗口内的业务写入，应先制定并验证专门的数据对账方案。
 
 V12/V14 会删除旧标签表，并非仅追加字段和索引。发布前必须在隔离 MySQL 8 克隆库验证迁移及指定旧版本的兼容性；依赖这些表的旧版本不能只替换 JAR 回滚。若需恢复数据库，保持维护状态，核对备份并明确处理上线后的新增数据，再人工执行恢复；不提供自动降级或删库脚本。
+
+## About 名片的最近活动
+
+名片展开时每 5 秒读取同源的 `/desk-status.json`。本地 Vite 代理使用独立状态页预览服务的 `127.0.0.1:5268/status.json`。生产发布时在新的静态站点根目录执行以下命令，复用 8091 已公开的单个 JSON 文件。不要公开整个状态目录。
+
+```sh
+ln -s /var/lib/etge-now-feed/state/status.json desk-status.json
+```
+
+确认新版本的 HTTPS 路径返回 JSON，且 `checkedAt` 和 `activities` 与同一时段的 8091 数据一致。缺少状态服务时名片仍可使用，详情显示暂时不可用。切换前保留线上入口的备案、加载占位及代码复制片段。
