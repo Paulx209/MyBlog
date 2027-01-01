@@ -223,7 +223,7 @@ onMounted(loadDashboard)
               </p>
               <p v-else>等待第一批阅读趋势数据</p>
             </div>
-            <span class="chart-range-label">近 7 天</span>
+            <RouterLink class="chart-range-label" to="/admin/visitors">访客分析</RouterLink>
           </div>
           <div v-if="!hasTrendReads" class="dashboard-chart-empty">
             <Activity :size="24" aria-hidden="true" />

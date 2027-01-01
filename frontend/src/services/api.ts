@@ -591,7 +591,114 @@ function openEventStream(
   return () => source.close()
 }
 
+export interface VisitReport {
+  visitor: string
+  view: string
+  path: string
+  revision: number
+  visible: boolean
+  seconds: number
+  progress: number
+  referrer: string
+  outbound: string
+  screen: string
+}
+
+export interface VisitorClient {
+  ip: string
+  country: string
+  province: string
+  city: string
+  isp: string
+  device: string
+  os: string
+  browser: string
+  screen: string
+}
+
+interface VisitorActivity {
+  visitorId: number
+  lastSeen: string
+  visits: number
+  views: number
+  seconds: number
+}
+
+export interface Visit extends VisitorActivity {
+  start: string
+  source: string
+  path: string
+  title: string | null
+  online: boolean
+  client: VisitorClient
+}
+
+export interface VisitStep {
+  id: number
+  session: number
+  time: string
+  lastSeen: string
+  path: string
+  title: string | null
+  seconds: number
+  progress: number
+  source: string
+  outbound: string
+  client: VisitorClient
+}
+
+export interface VisitorDetail extends VisitorActivity {
+  firstSeen: string
+  steps: VisitStep[]
+  more: boolean
+}
+
+export interface Visits {
+  items: Visit[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface VisitorBucket { name: string, count: number }
+export interface VisitorOverview {
+  from: string
+  to: string
+  retentionDays: number
+  geoAvailable: boolean
+  totals: { visitors: number, visits: number, views: number, newcomers: number, seconds: number }
+  online: number
+  trend: { date: string, visitors: number, views: number }[]
+  hours: { weekday: number, hour: number, views: number, visitors: number }[]
+  regions: VisitorBucket[]
+  devices: VisitorBucket[]
+  browsers: VisitorBucket[]
+  sources: VisitorBucket[]
+  entries: VisitorBucket[]
+  exits: VisitorBucket[]
+  outbound: VisitorBucket[]
+  articles: { path: string, title: string, views: number, visitors: number, seconds: number, completed: number }[]
+}
+
 export const api = {
+  reportPage(report: VisitReport) {
+    return request<void>('/api/analytics/page', {
+      method: 'POST', body: jsonBody(report), keepalive: true, referrerPolicy: 'no-referrer',
+    })
+  },
+  visitorOverview(from: string, to: string, signal?: AbortSignal) {
+    const params = new URLSearchParams({ from, to })
+    return request<VisitorOverview>(`/api/admin/analytics/overview?${params}`, { signal })
+  },
+  visits(from: string, to: string, page: number, search: string, path: string, live: boolean, signal?: AbortSignal) {
+    const params = new URLSearchParams({ from, to, page: String(page), search, path, live: String(live) })
+    return request<Visits>(`/api/admin/analytics/visits?${params}`, { signal })
+  },
+  visitorDetail(id: number, before?: number, signal?: AbortSignal) {
+    const params = new URLSearchParams({ id: String(id) })
+    if (before !== undefined) params.set('before', String(before))
+    return request<VisitorDetail>(`/api/admin/analytics/visitor?${params}`, { signal })
+  },
   login(username: string, password: string) {
     return request<UserResponse>('/api/auth/login', {
       method: 'POST',

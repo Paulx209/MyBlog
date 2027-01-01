@@ -120,6 +120,12 @@ const router = createRouter({
           meta: { title: '仪表盘' },
         },
         {
+          path: 'visitors',
+          name: 'admin-visitors',
+          component: () => import('@/views/admin/AdminVisitorsView.vue'),
+          meta: { title: '访客分析' },
+        },
+        {
           path: 'posts',
           name: 'admin-posts',
           component: AdminPostsView,

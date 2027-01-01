@@ -1,0 +1,118 @@
+html:has(.visitor-page .journey[open]) { overflow: hidden }
+.visitor-page {
+  color-scheme: light;
+  --v-green: #245c47;
+  --v-muted: #65756d;
+  --v-line: #e0e8e1;
+  --v-bg: #fff;
+  --v-tint: #f2f7f2;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 20px;
+  color: #1f322a;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  container: visitors / inline-size;
+}
+.visitor-page :is(h1,h2,p) { margin: 0 }
+.visitor-page h1 { font-size: 26px; letter-spacing: .02em }
+.visitor-page h2 { font-size: 17px; font-weight: 650 }
+.visitor-page button { color: inherit; cursor: pointer; font: inherit; border: 0; padding: 0; background: transparent }
+.visitor-page button:disabled { cursor: default; opacity: .5 }
+.visitor-page :focus-visible { outline: 2px solid #649e83; outline-offset: 2px }
+.visitor-page small, .v-top p, .visitor-page .v-foot { font-size: 12px; color: var(--v-muted); line-height: 1.7 }
+.v-top, .v-heading, .v-controls, .v-tabs, .v-ranges, .v-list-title, .v-dates, .v-search, .v-paging,
+.visitor-page .v-btn, .visitor-page .v-chip, .v-stat :is(span,small) {
+  display: flex; align-items: center; gap: 10px;
+}
+.v-top, .v-heading, .v-list-title { justify-content: space-between; flex-wrap: wrap }
+.v-top p { margin-top: 4px }
+.v-ranges, .visitor-page .v-btn, .v-dates input, .v-search {
+  border-radius: 10px; border: 1px solid var(--v-line); background: var(--v-bg); color: inherit;
+}
+.v-ranges { gap: 0; padding: 3px }
+.v-ranges button { padding: 7px 14px; border-radius: 7px; font-size: 13px; color: var(--v-muted) }
+.v-ranges button[aria-pressed=true], .v-ranges button:hover, .visitor-page .v-btn:hover {
+  color: var(--v-green); background: var(--v-tint);
+}
+.v-ranges button[aria-pressed=true] { font-weight: 650 }
+.visitor-page .v-btn, .v-dates input { min-height: 39px; padding: 0 12px; font-size: 13px; justify-content: center }
+.v-dates { flex-wrap: wrap; justify-content: flex-end; color: var(--v-muted) }
+.v-tabs { border-bottom: 1px solid var(--v-line); gap: 30px; overflow-x: auto; scrollbar-width: thin }
+.v-tabs button { padding: 4px 0 14px; white-space: nowrap; color: var(--v-muted); border-bottom: 2px solid transparent }
+.v-tabs button[aria-current], .v-tabs button:hover { color: var(--v-green); border-color: currentColor; font-weight: 600 }
+.v-panel, .v-metrics { background: var(--v-bg); border-radius: 17px; border: 1px solid var(--v-line); min-width: 0 }
+.v-metrics, .v-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)) }
+.v-grid { gap: 20px; grid-template-columns: minmax(0,2fr) minmax(250px,1fr) }
+.v-grid.even { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.v-panel { padding: 22px 24px }
+.visitor-page .v-stat { padding: 21px clamp(13px,2cqi,28px); text-align: left; position: relative }
+.v-stat + .v-stat:not(.v-now)::before {
+  content: ""; position: absolute; left: 0; top: 22%; height: 56%; width: 1px; background: var(--v-line);
+}
+.v-stat span { font-size: 13px; gap: 7px; color: var(--v-muted) }
+.v-stat strong { display: block; font: 600 clamp(21px,2.5cqi,34px)/1.2 system-ui,sans-serif; margin: 10px 0 6px }
+.visitor-page .v-now { background: #23543f; color: #fff; border-radius: 16px; margin: -1px }
+.visitor-page .v-now:hover { background: #194431 }
+.v-now :is(small,span) { color: #d9f1e4 }
+.v-now small { gap: 3px }
+.v-now svg:first-child { color: #aff5ba }
+.visitor-page .v-empty { text-align: center; padding-block: 65px; color: var(--v-muted) }
+.v-empty .v-btn { margin: 14px auto 0 }
+.v-search { padding-left: 12px; color: var(--v-muted); font-size: 13px; max-width: 100% }
+.v-search input { background: transparent; color: inherit; border: 0; font: inherit; min-width: 0; width: 205px; flex: 1 }
+.v-search button, .visitor-page .v-chip { color: var(--v-green); background: var(--v-tint); padding: 10px 14px; border-radius: 8px; white-space: nowrap }
+.visitor-page .v-chip { margin-top: 15px; white-space: normal; text-align: left; overflow-wrap: anywhere }
+.v-list { margin: 16px 0 12px }
+.visitor-page .v-row {
+  width: 100%; display: grid; grid-template-columns: 1.15fr 1.3fr 1.35fr 1.8fr .85fr .55fr 16px;
+  text-align: left; align-items: center; padding: 15px 10px; gap: 12px;
+  font-size: 13px; border-bottom: 1px solid var(--v-line);
+}
+.v-row :is(b,span,small) { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.v-row small { margin-top: 5px }
+.v-row b { color: var(--v-green) }
+.visitor-page .v-article { grid-template-columns: 3fr 1fr 1fr 1fr 1fr 16px }
+.visitor-page .v-labels { font-size: 12px; color: var(--v-muted); padding-block: 10px; border: 0 }
+.visitor-page .v-labels, .visitor-page button.v-row:hover { background: var(--v-tint); border-radius: 8px }
+.v-dot { display: inline-block; border-radius: 50%; background: #37965a; width: 7px; height: 7px; margin-right: 6px }
+.v-paging { justify-content: flex-end; color: var(--v-muted); font-size: 13px }
+@container visitors (max-width: 800px) {
+  .v-grid, .v-grid.even { grid-template-columns: minmax(0,1fr); gap: 16px }
+  .v-panel { padding: 18px 16px }
+  .visitor-page .v-row { grid-template-columns: 1.2fr 1.2fr 1.3fr 1.7fr .8fr 16px }
+  .v-row:not(.v-article) span:nth-child(6), .visitor-page .v-article.v-labels { display: none }
+  .visitor-page .v-article { grid-template-columns: repeat(4,minmax(0,1fr)) 16px; gap: 8px }
+  .v-article b { grid-column: 1/-1; white-space: normal }
+  .v-article span::before { display: block; margin-bottom: 4px; font-size: 11px; color: var(--v-muted) }
+  .v-article span:nth-child(2)::before { content: "浏览" }
+  .v-article span:nth-child(3)::before { content: "访客" }
+  .v-article span:nth-child(4)::before { content: "平均停留" }
+  .v-article span:nth-child(5)::before { content: "到底率" }
+}
+@container visitors (max-width: 680px) {
+  .v-top { gap: 15px }
+  .v-top > div:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex: 1 0 100% }
+  .v-top h1 { font-size: 23px }
+  .v-controls, .v-search { width: 100% }
+  .v-ranges { flex: 1 }
+  .v-ranges button { flex: 1; padding-inline: 3px; white-space: nowrap }
+  .v-tabs { justify-content: space-between; gap: 12px; font-size: 13px }
+  .v-dates { gap: 5px }
+  .v-dates input { flex: 1; min-width: 110px; padding: 3px }
+  .v-metrics { grid-template-columns: 1fr 1fr }
+  .visitor-page .v-stat { padding: 15px 18px }
+  .v-stat + .v-stat:nth-child(3)::before { display: none }
+  .v-stat strong { font-size: 24px; margin: 6px 0 2px }
+  .visitor-page .v-now { display: flex; grid-column: 1/-1; align-items: center; gap: 10px }
+  .v-now small { margin-left: auto }
+  .v-now strong { margin: 0 }
+  .visitor-page .v-labels { display: none }
+  .visitor-page .v-row { padding-inline: 0 }
+  .visitor-page .v-row:not(.v-article) { grid-template-columns: 1fr 1fr auto; gap: 10px }
+  .v-row:not(.v-article) span:first-child { grid-column: 1/3; display: flex; align-items: center; gap: 12px }
+  .v-row:not(.v-article) span:first-child small { margin: 0 }
+  .v-row:not(.v-article) span:nth-child(4) { grid-row: 3; grid-column: 1/-1 }
+  .v-row:not(.v-article) span:nth-child(5) { text-align: right }
+  .v-row:not(.v-article) svg { grid-row: 1; grid-column: 3; justify-self: end }
+}
