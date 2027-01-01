@@ -1,7 +1,7 @@
 package cn.timothy.blog.config;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
@@ -24,10 +24,28 @@ class ProductionCredentialEnvironmentPostProcessorTests {
     }
 
     @Test
-    void rejectsShortOrUsernameMatchingPasswords() {
+    void acceptsEightCharacterAdminAndSixteenCharacterDatabasePasswords() {
+        assertThatCode(() -> ProductionCredentialEnvironmentPostProcessor.validate(
+            environment("blog_prod", "abcd1234EFGH5678", "site_admin", "Ab3!cd4?")
+        )).doesNotThrowAnyException();
+    }
+
+    @Test
+    void rejectsPasswordsOneCharacterBelowTheirRespectiveMinimums() {
         assertThatThrownBy(() -> ProductionCredentialEnvironmentPostProcessor.validate(
-            environment("blog_prod", "short", "admin", "safe-admin-password")
+            environment("blog_prod", "abcd1234EFGH5678", "site_admin", "Ab3!cd4")
+        )).hasMessageContaining("BLOG_ADMIN_PASSWORD").hasMessageNotContaining("Ab3!cd4");
+
+        assertThatThrownBy(() -> ProductionCredentialEnvironmentPostProcessor.validate(
+            environment("blog_prod", "abcd1234EFGH567", "site_admin", "Ab3!cd4?")
         )).hasMessageContaining("SPRING_DATASOURCE_PASSWORD");
+    }
+
+    @Test
+    void rejectsUsernameMatchingPasswords() {
+        assertThatThrownBy(() -> ProductionCredentialEnvironmentPostProcessor.validate(
+            environment("blog_prod", "db-secret-that-is-long", "site_admin", "SITE_ADMIN")
+        )).hasMessageContaining("BLOG_ADMIN_PASSWORD");
 
         assertThatThrownBy(() -> ProductionCredentialEnvironmentPostProcessor.validate(
             environment("same-value-that-is-long", "same-value-that-is-long", "admin", "safe-admin-password")
