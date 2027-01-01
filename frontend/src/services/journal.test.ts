@@ -2,6 +2,7 @@ import { expect, it } from 'vitest'
 import { buildTrail } from './activityTrail'
 import { journalDate, journalIndex, newestFirst, minutesFor, summaryVersions } from './journal'
 import { journalSummaries } from '@/config/journalSummaries'
+import { HOME_PINNED_POST_SLUG } from '@/config/site'
 import type { PostSummaryResponse } from './api'
 import { articleMarkdown } from './sideNotes'
 
@@ -9,19 +10,28 @@ const sample:PostSummaryResponse[] = [1,2,3].map(id => ({
   id, title:'文章'+id, slug:'post-'+id, publishedAt:'202'+id+'-08-09T23:00:00', status:'PUBLISHED',
   category:id===2 ? null : {id:1,slug:'java',name:'Java',postCount:2},
 }))
-it('includes the lead exactly once across home, category and chronological views', () => {
-  const posts = newestFirst(sample)
+it('pins the configured article only on the unfiltered homepage and keeps newer articles first in the list', () => {
+  const posts = newestFirst(sample.map(p => p.id === 1 ? {...p, slug:HOME_PINNED_POST_SLUG} : p))
   const home = journalIndex(posts,undefined,false,true)
-  expect(home.lead?.id).toBe(3)
-  expect(home.rows.map(p=>p.id)).toEqual([2,1])
+  expect(home.lead?.id).toBe(1)
+  expect(home.rows.map(p=>p.id)).toEqual([3,2])
   expect(home.categories.map(c=>c.count)).toEqual([3,2,1])
+  const timeline = journalIndex(posts,undefined,false,false)
+  expect(timeline.lead).toBeUndefined()
+  expect(timeline.rows.map(p=>p.id)).toEqual([3,2,1])
   for (const view of [true,false]) {
     const filtered = journalIndex(posts,'java',true,view)
     expect(filtered.rows.map(p=>p.id)).toEqual([1,3])
     expect(Array.from(filtered.years.keys())).toEqual(['2021','2023'])
     expect(filtered.lead).toBeUndefined()
   }
-  expect(sample[0].id).toBe(1)
+  expect(posts.map(p=>p.id)).toEqual([3,2,1])
+})
+it('shows the full list without a pin when the configured article is unavailable', () => {
+  const posts = newestFirst(sample)
+  const home = journalIndex(posts,undefined,false,true)
+  expect(home.lead).toBeUndefined()
+  expect(home.rows).toEqual(posts)
 })
 it('offers complete homepage sentences from longest to shortest for matching summaries', () => {
   for (const [slug, { original, versions }] of Object.entries(journalSummaries)) {

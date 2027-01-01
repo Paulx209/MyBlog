@@ -7,6 +7,7 @@ const JournalLayout = () => import('@/layouts/JournalLayout.vue')
 const PublicLayout = () => import('@/layouts/PublicLayout.vue')
 const AdminLayout = () => import('@/layouts/AdminLayout.vue')
 const HomeView = () => import('@/views/HomeView.vue')
+const NotesView = () => import('@/views/NotesView.vue')
 const PostDetailView = () => import('@/views/PostDetailView.vue')
 const SeriesView = () => import('@/views/SeriesView.vue')
 const SeriesDetailView = () => import('@/views/SeriesDetailView.vue')
@@ -38,6 +39,17 @@ const router = createRouter({
           path: 'archive',
           name: 'archive',
           component: HomeView,
+        },
+        {
+          path: 'notes',
+          name: 'notes',
+          component: NotesView,
+        },
+        {
+          path: 'notes/write',
+          name: 'write-note',
+          component: NotesView,
+          meta: { requiresAuth: true },
         },
         {
           path: 'posts/:slug',

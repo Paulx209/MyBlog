@@ -2740,8 +2740,7 @@ body:has(.public-shell[data-theme="dark"]) {
   backdrop-filter: blur(18px);
 }
 
-.admin-brand,
-.login-brand {
+.admin-brand {
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -3370,50 +3369,11 @@ body:has(.public-shell[data-theme="dark"]) {
   gap: 4px;
 }
 
-.login-screen {
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  padding: 28px;
-  background:
-    radial-gradient(circle at 34% 20%, rgba(214, 226, 205, 0.88), transparent 26%),
-    linear-gradient(135deg, #f8faf5, #f1f4ef 55%, #fbfaf7);
-}
-
-.login-panel {
-  width: min(460px, 100%);
-  padding: 34px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: var(--shadow);
-}
-
-.login-copy {
-  margin: 38px 0 28px;
-}
-
-.login-copy p {
-  margin: 0 0 12px;
-  color: var(--green-strong);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.login-copy h1 {
-  margin: 0;
-  font-size: 31px;
-  line-height: 1.22;
-  letter-spacing: 0;
-}
-
-.login-form,
 .editor-form {
   display: grid;
   gap: 18px;
 }
 
-.login-form label,
 .editor-form label {
   display: grid;
   gap: 8px;
@@ -3422,18 +3382,6 @@ body:has(.public-shell[data-theme="dark"]) {
   font-weight: 700;
 }
 
-.field-shell {
-  height: 48px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 14px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: #fff;
-}
-
-.field-shell input,
 .editor-form input,
 .editor-form textarea,
 .editor-form select {
@@ -3443,12 +3391,6 @@ body:has(.public-shell[data-theme="dark"]) {
   border-radius: 9px;
   background: #fff;
   outline: none;
-}
-
-.field-shell input {
-  height: 100%;
-  padding: 0;
-  border: 0;
 }
 
 .editor-form input,
@@ -3468,7 +3410,6 @@ body:has(.public-shell[data-theme="dark"]) {
   padding: 8px 12px;
 }
 
-.field-shell:focus-within,
 .editor-form input:focus,
 .editor-form textarea:focus,
 .editor-form select:focus {

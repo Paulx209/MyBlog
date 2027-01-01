@@ -1,5 +1,6 @@
 import type { PostSummaryResponse } from './api'
 import { journalSummaries } from '@/config/journalSummaries'
+import { HOME_PINNED_POST_SLUG } from '@/config/site'
 
 export function summaryVersions(post: Pick<PostSummaryResponse, 'slug' | 'summary'>): readonly string[] {
   const summary = post.summary?.trim()
@@ -33,7 +34,7 @@ export function journalIndex(posts: PostSummaryResponse[], category: unknown, as
   }
   const categories = [{name:'全部分类',slug:'',count:posts.length}, ...choices.values()]
   const filter = categories.find(c => c.slug === category) || categories[0]
-  const lead = journal && !filter.slug ? posts[0] : undefined
+  const lead = journal && !filter.slug ? posts.find(p => p.slug === HOME_PINNED_POST_SLUG) : undefined
   const rows = posts.filter(p => p !== lead && (!filter.slug || filter.slug === slug(p)))
   if (ascending) rows.reverse()
   const years = new Map<string,PostSummaryResponse[]>()

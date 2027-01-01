@@ -1,0 +1,5 @@
+CREATE TABLE short_notes (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    content VARCHAR(1000) NOT NULL,
+    published_at DATETIME NOT NULL
+);

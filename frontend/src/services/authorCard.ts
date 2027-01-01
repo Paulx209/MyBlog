@@ -33,7 +33,7 @@ export function durationText(minutes?: number) {
 
 export function activityName(activity: PresenceActivityResponse) {
   if (activity.music) return activity.detail || '音乐'
-  const name = activity.label.replace(/^(?:作者)?正在使用[\s：]*/, '').trim()
+  const name = activity.label.replace(/^(?:作者)?正在使用[\s：:]*/, '').trim()
   return name === 'IDEA' ? 'IntelliJ IDEA' : name
 }
 

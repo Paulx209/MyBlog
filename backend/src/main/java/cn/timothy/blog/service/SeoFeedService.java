@@ -82,6 +82,7 @@ public class SeoFeedService {
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
         xml.append("<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
         sitemapUrl(xml, "/", "daily");
+        sitemapUrl(xml, "/notes", "daily");
         sitemapUrl(xml, "/series", "weekly");
         sitemapUrl(xml, "/explore", "weekly");
         sitemapUrl(xml, "/about", "monthly");
@@ -101,6 +102,7 @@ public class SeoFeedService {
             Allow: /
             Disallow: /admin
             Disallow: /api/admin
+            Disallow: /notes/write
             Sitemap: %s
             """.formatted(url("/sitemap.xml"));
     }

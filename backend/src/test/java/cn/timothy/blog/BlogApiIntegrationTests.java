@@ -91,6 +91,7 @@ class BlogApiIntegrationTests {
         jdbcTemplate.update("delete from series where slug like 'integration-series-%'");
         jdbcTemplate.update("delete from post_read_events");
         jdbcTemplate.update("delete from activity_logs");
+        jdbcTemplate.update("delete from short_notes");
         jdbcTemplate.update("delete from comments where parent_id is not null");
         jdbcTemplate.update("delete from comments");
         jdbcTemplate.update("delete from posts where slug like 'integration-post-%' or slug = 'anonymous-post'");
@@ -118,6 +119,88 @@ class BlogApiIntegrationTests {
                     }
                     """))
             .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void shortNotesArePublicOnlyAfterAdminPublication() throws Exception {
+        String body = """
+            {"content":"  一个想法\\n第二行 🌱  "}
+            """;
+        mockMvc.perform(get("/api/notes"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items").isEmpty());
+        mockMvc.perform(post("/api/admin/notes").with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+
+        MockHttpSession session = loginAdmin();
+        mockMvc.perform(post("/api/admin/notes").session(session)
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+        MvcResult created = mockMvc.perform(post("/api/admin/notes").session(session).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").value("一个想法\n第二行 🌱"))
+            .andExpect(jsonPath("$.publishedAt").isNotEmpty())
+            .andReturn();
+        String json = created.getResponse().getContentAsString();
+        Integer id = com.jayway.jsonpath.JsonPath.read(json, "$.id");
+        String publishedAt = com.jayway.jsonpath.JsonPath.read(json, "$.publishedAt");
+        String path = "/api/admin/notes/" + id;
+        mockMvc.perform(put(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+        mockMvc.perform(delete(path).with(csrf())).andExpect(status().isForbidden());
+        mockMvc.perform(put(path).session(session).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"更新后的灵感\"}"))
+            .andExpect(status().isOk());
+        mockMvc.perform(get("/api/notes"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].content").value("更新后的灵感"))
+            .andExpect(jsonPath("$.items[0].publishedAt").value(publishedAt));
+        mockMvc.perform(delete(path).session(session).with(csrf())).andExpect(status().isOk());
+        mockMvc.perform(get("/api/notes")).andExpect(jsonPath("$.items").isEmpty());
+        mockMvc.perform(put(path).session(session).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body))
+            .andExpect(status().isNotFound());
+        mockMvc.perform(delete(path).session(session).with(csrf())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void shortNotesCountUnicodeCodePointsAndRejectBlankContent() throws Exception {
+        MockHttpSession session = loginAdmin();
+        String limit = "🌱".repeat(500);
+        for (String invalid : List.of("  　 ", limit + "字")) {
+            mockMvc.perform(post("/api/admin/notes").session(session).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"" + invalid + "\"}"))
+                .andExpect(status().isBadRequest());
+        }
+        mockMvc.perform(post("/api/admin/notes").session(session).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"content\":\"" + limit + "\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content").value(limit));
+    }
+
+    @Test
+    void shortNoteCursorKeepsOlderEntriesStableAcrossNewPublications() throws Exception {
+        for (int i = 1; i <= 21; i++) {
+            jdbcTemplate.update("insert into short_notes(content, published_at) values (?, current_timestamp)", "n" + i);
+        }
+        MvcResult first = mockMvc.perform(get("/api/notes"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hasMore").value(true))
+            .andExpect(jsonPath("$.items.length()").value(20))
+            .andExpect(jsonPath("$.items[0].content").value("n21"))
+            .andExpect(jsonPath("$.items[19].content").value("n2"))
+            .andReturn();
+        Integer cursor = com.jayway.jsonpath.JsonPath.read(first.getResponse().getContentAsString(), "$.items[19].id");
+        jdbcTemplate.update("insert into short_notes(content, published_at) values ('new', current_timestamp)");
+        mockMvc.perform(get("/api/notes").param("before", cursor.toString()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.hasMore").value(false))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].content").value("n1"));
+        mockMvc.perform(get("/api/notes").param("before", "bad")).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -1010,6 +1093,7 @@ class BlogApiIntegrationTests {
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/series")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/notes</loc>")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("https://blog.example.test/explore")))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("https://blog.example.test/projects"))))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("https://blog.example.test/archive"))))
@@ -1021,6 +1105,7 @@ class BlogApiIntegrationTests {
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Disallow: /admin")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Disallow: /api/admin")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Disallow: /notes/write")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Sitemap: https://blog.example.test/sitemap.xml")));
     }
 

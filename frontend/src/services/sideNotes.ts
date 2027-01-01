@@ -3,7 +3,7 @@ import footnote from 'markdown-it-footnote'
 
 // In Chinese, closing punctuation often touches the next character directly.
 // Adjust emphasis tokens only. Code, literal asterisks and source text stay intact.
-function chineseEmphasis(parser: MarkdownIt) {
+export function chineseEmphasis(parser: MarkdownIt) {
   parser.inline.ruler2.before('balance_pairs', 'cjk_strong', state => {
     const {delimiters, tokens} = state
     for (let i=0; i<delimiters.length-1; i++) {
