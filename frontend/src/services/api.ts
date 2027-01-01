@@ -12,6 +12,17 @@ export interface UserResponse {
   displayName: string
 }
 
+export interface ShortNoteResponse {
+  id: number
+  content: string
+  publishedAt: string
+}
+
+export interface ShortNotePage {
+  items: ShortNoteResponse[]
+  hasMore: boolean
+}
+
 export interface CategoryResponse {
   id: number
   name: string
@@ -595,6 +606,22 @@ export const api = {
   },
   publicPosts() {
     return sharedPublicRequest<PostSummaryResponse[]>('/api/posts')
+  },
+  publicNotes(before?: number) {
+    return request<ShortNotePage>(before === undefined ? '/api/notes' : `/api/notes?before=${before}`)
+  },
+  publishNote(content: string) {
+    return request<ShortNoteResponse>('/api/admin/notes', {
+      method: 'POST', body: jsonBody({ content }),
+    })
+  },
+  updateNote(id: number, content: string) {
+    return request<ShortNoteResponse>(`/api/admin/notes/${id}`, {
+      method: 'PUT', body: jsonBody({ content }),
+    })
+  },
+  deleteNote(id: number) {
+    return request<void>(`/api/admin/notes/${id}`, { method: 'DELETE' })
   },
   publicPost(slug: string) {
     return request<PostDetailResponse>(`/api/posts/${slug}`)

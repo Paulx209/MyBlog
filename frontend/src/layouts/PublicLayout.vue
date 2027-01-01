@@ -54,6 +54,7 @@ const {
 
 const navItems = [
   { label: '首页', to: '/' },
+  { label: '小记', to: '/notes' },
   { label: '书架', to: '/books' },
   { label: '关于', to: '/about' },
 ]

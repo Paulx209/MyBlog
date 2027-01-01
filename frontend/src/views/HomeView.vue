@@ -48,7 +48,7 @@ onMounted(load)
   <template v-else>
     <template v-if="lead">
       <div class="journal-title">
-        <strong>最新发布</strong>
+        <strong>置顶文章</strong>
         <span class="lead-meta">
           <span class="lead-category">{{ lead.category?.name || '未分类' }}</span>
           <span v-if="lead.wordCount != null" class="word-count">{{ counts.format(lead.wordCount) }} 字</span>

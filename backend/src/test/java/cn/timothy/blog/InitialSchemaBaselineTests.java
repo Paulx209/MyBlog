@@ -15,10 +15,11 @@ class InitialSchemaBaselineTests {
             + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1", "sa", "");
         Flyway flyway = Flyway.configure().dataSource(source)
             .locations("classpath:db/migration", "classpath:db/baseline").load();
-        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(3);
+        assertThat(flyway.migrate().migrationsExecuted).isEqualTo(4);
         assertThat(flyway.info().applied()[0].getType().toString()).isEqualTo("SQL_BASELINE");
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("16");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("18");
         var jdbc = new JdbcTemplate(source);
+        assertThat(jdbc.queryForObject("select count(*) from short_notes", Integer.class)).isZero();
         assertThat(jdbc.queryForObject("select count(*) from posts where slug = 'eventually-consistent-revisited'",
             Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("select count(*) from information_schema.tables where lower(table_name) "

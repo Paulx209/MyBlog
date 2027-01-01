@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   BookOpen,
+  Feather,
   FilePlus2,
   FilePenLine,
   FolderOpen,
@@ -29,6 +30,7 @@ const navGroups = [
     title: '内容管理',
     items: [
       { label: '写文章', to: '/admin/posts/new', icon: FilePlus2 },
+      { label: '写小记', to: '/notes/write', icon: Feather },
       { label: '文章管理', to: '/admin/posts', icon: FilePenLine },
       { label: '专栏管理', to: '/admin/series', icon: LibraryBig },
       { label: '分类管理', to: '/admin/categories', icon: FolderOpen },

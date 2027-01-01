@@ -9,7 +9,7 @@ function destination(vine:boolean) {
 <template>
   <div class="switch" aria-label="文章浏览方式" role="group">
     <RouterLink :to="destination(false)" :aria-current="timeline ? false : 'page'"
-      aria-label="列表浏览" :title="route.name==='archive'?'按年列表':'最新与近期文章'">
+      aria-label="列表浏览" :title="route.name==='archive'?'按年列表':'置顶与近期文章'">
       <svg aria-hidden="true"><use href="#grid"/></svg>
     </RouterLink>
     <RouterLink :to="destination(true)" :aria-current="timeline ? 'page' : false"

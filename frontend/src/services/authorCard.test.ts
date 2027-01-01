@@ -15,6 +15,7 @@ describe('author card', () => {
     expect(blogDays(undefined, now)).toBe(0)
   })
   it('uses only the published app name or song', () => {
+    expect(activityName({ type: 'CHROME', label: '作者正在使用: Chrome', music: false })).toBe('Chrome')
     expect(activityName({ type: 'IDEA', label: '作者正在使用 IDEA', music: false })).toBe('IntelliJ IDEA')
     expect(activityName({ type: 'MUSIC', label: '作者正在听音乐', music: true, detail: '晴天' })).toBe('晴天')
   })
