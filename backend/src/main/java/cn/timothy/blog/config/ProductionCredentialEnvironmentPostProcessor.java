@@ -12,6 +12,8 @@ import org.springframework.util.StringUtils;
 /** Validates production credentials before the application context or web server starts. */
 public class ProductionCredentialEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
+    private static final int DATABASE_PASSWORD_MIN_LENGTH = 16;
+    private static final int ADMIN_PASSWORD_MIN_LENGTH = 8;
     private static final Set<String> WEAK_VALUES = Set.of(
         "admin123", "blog_password", "root_password", "password", "changeme"
     );
@@ -31,13 +33,15 @@ public class ProductionCredentialEnvironmentPostProcessor implements Environment
             environment,
             "SPRING_DATASOURCE_PASSWORD",
             "spring.datasource.password",
-            environment.getProperty("spring.datasource.username")
+            environment.getProperty("spring.datasource.username"),
+            DATABASE_PASSWORD_MIN_LENGTH
         );
         validatePassword(
             environment,
             "BLOG_ADMIN_PASSWORD",
             "blog.admin.password",
-            environment.getProperty("blog.admin.username")
+            environment.getProperty("blog.admin.username"),
+            ADMIN_PASSWORD_MIN_LENGTH
         );
     }
 
@@ -51,13 +55,14 @@ public class ProductionCredentialEnvironmentPostProcessor implements Environment
         ConfigurableEnvironment environment,
         String variable,
         String property,
-        String username
+        String username,
+        int minLength
     ) {
         String value = environment.getProperty(property);
         String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
         String normalizedUsername = username == null ? "" : username.trim().toLowerCase(Locale.ROOT);
         if (!StringUtils.hasText(value)
-            || value.length() < 16
+            || value.length() < minLength
             || WEAK_VALUES.contains(normalized)
             || (!normalizedUsername.isEmpty() && normalized.equals(normalizedUsername))) {
             reject(variable);

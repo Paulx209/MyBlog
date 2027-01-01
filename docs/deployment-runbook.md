@@ -30,7 +30,7 @@
 
 ## 上线前准备
 
-1. 复制 `.env.example` 为服务器上的受限环境文件，填入独立随机密码。不得将真实 `.env` 提交到 Git。`MYSQL_PASSWORD` 与 `SPRING_DATASOURCE_PASSWORD` 必须一致，但不得与 root 密码或管理员密码复用。
+1. 复制 `.env.example` 为服务器上的受限环境文件，填入独立随机密码。`BLOG_ADMIN_PASSWORD` 至少 8 个字符，`SPRING_DATASOURCE_PASSWORD` 至少 16 个字符。不得将真实 `.env` 提交到 Git。`MYSQL_PASSWORD` 与 `SPRING_DATASOURCE_PASSWORD` 必须一致，但不得与 root 密码或管理员密码复用。
 2. 将前端产物发布到新的带版本目录，例如 `/var/www/my-blog/releases/20260813-120000`，暂不切换 `current` 软链接。
 3. 保留当前 JAR、前端产物和 `/etc/nginx/conf.d/my-blog.conf` 的完整副本，记录版本号与 SHA-256。
 4. 将 [Nginx 配置](../deploy/nginx/my-blog.conf) 中的 `blog.example.com`、证书路径和静态目录替换为实际值。后端必须配置 `SERVER_ADDRESS=127.0.0.1`、`BLOG_TRUST_FORWARDED_HEADERS=true` 和 `BLOG_SESSION_COOKIE_SECURE=true`。
