@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 
 import { api, ApiError, type ShortNoteResponse } from '@/services/api'
 import { NOTE_LIMIT, noteLength } from '@/services/shortNotes'
 import { useAuthStore } from '@/stores/auth'
+import NoteText from './NoteText.vue'
 
 const props = defineProps<{ note?: ShortNoteResponse }>()
 const emit = defineEmits<{ saved: [note: ShortNoteResponse], cancel: [] }>()
@@ -11,6 +12,7 @@ const input = ref<HTMLTextAreaElement>()
 const draftKey = `etge:note:${useAuthStore().user?.id}:${props.note?.id ?? 'new'}`
 const content = ref(props.note?.content ?? '')
 const saving = ref(false)
+const previewing = ref(false)
 const error = ref('')
 const draft = ref<'stored' | 'failed' | ''>('')
 const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ + Enter' : 'Ctrl + Enter'
@@ -41,6 +43,14 @@ watch(content, value => {
   }
 }, { flush: 'sync' })
 
+async function togglePreview() {
+  previewing.value = !previewing.value
+  if (!previewing.value) {
+    await nextTick()
+    input.value?.focus()
+  }
+}
+
 function cancel() {
   content.value = props.note?.content ?? ''
   emit('cancel')
@@ -53,6 +63,7 @@ async function save() {
   try {
     const text = content.value.trim()
     const result = props.note ? await api.updateNote(props.note.id, text) : await api.publishNote(text)
+    previewing.value = false
     content.value = ''
     emit('saved', result)
   } catch (cause) {
@@ -65,12 +76,15 @@ async function save() {
 
 <template>
   <form class="note-editor" :class="{ inline: note }" :aria-busy="saving" @submit.prevent="save">
-    <textarea ref="input" v-model="content" :readonly="saving" :rows="note ? 3 : 4"
-      :aria-label="note ? '编辑小记' : '小记正文'" placeholder="此刻想记下什么？"
+    <NoteText v-if="previewing" class="preview" :content="content.trim()" />
+    <textarea v-show="!previewing" ref="input" v-model="content" :readonly="saving" :rows="note ? 3 : 4"
+      :aria-label="note ? '编辑小记' : '小记正文'" placeholder="此刻想记下什么？支持 Markdown"
       :aria-invalid="count > NOTE_LIMIT" :aria-describedby="note ? 'edit-count' : 'note-count'"
       @keydown.ctrl.enter.prevent="!$event.isComposing && save()"
       @keydown.meta.enter.prevent="!$event.isComposing && save()"/>
     <div class="actions">
+      <button class="toggle" type="button" :disabled="saving || !count" @click="togglePreview"
+        title="支持加粗、斜体、链接、行内代码和引用">{{ previewing ? '继续写' : '预览' }}</button>
       <span :id="note ? 'edit-count' : 'note-count'" class="count" :class="{ over: count > NOTE_LIMIT }">
         {{ count }} / {{ NOTE_LIMIT }}
       </span>
@@ -94,11 +108,12 @@ async function save() {
   border-radius: 9px;
 }
 .note-editor:focus-within { border-color: var(--accent); }
-.note-editor textarea {
+.note-editor textarea, .note-editor .preview {
   display: block;
   width: 100%;
   min-height: 4lh;
   max-height: clamp(144px, 46svh, 540px);
+  overflow-y: auto;
   field-sizing: content;
   resize: none;
   border: 0;
@@ -109,7 +124,7 @@ async function save() {
   background: transparent;
   overflow-wrap: anywhere;
 }
-.inline textarea { min-height: 3lh; }
+.inline textarea, .inline .preview { min-height: 3lh; }
 .note-editor textarea:focus-visible { outline: none; }
 textarea::placeholder { color: var(--soft); }
 .actions {
@@ -122,6 +137,8 @@ textarea::placeholder { color: var(--soft); }
   font-variant-numeric: tabular-nums;
 }
 .actions button { min-height: 40px; font-size: 14px; }
+.actions .toggle { color: var(--accent); }
+.actions .toggle:disabled { color: var(--soft); }
 .actions .save, .actions .cancel { margin-left: auto; }
 .actions .cancel + .save { margin-left: 0; }
 .actions .save {
@@ -136,8 +153,13 @@ textarea::placeholder { color: var(--soft); }
 p.over { margin-top: 10px; font-size: 14px; }
 @media (max-width: 650px) {
   .note-editor { padding: 12px 14px 10px; }
-  .note-editor textarea { font-size: 16px; }
+  .note-editor textarea, .note-editor .preview { font-size: 16px; }
   .actions { gap: 10px; }
   .actions .save { padding-inline: 13px; }
+}
+@media (max-width: 420px) {
+  .actions { gap: 8px; flex-wrap: wrap; }
+  .inline .actions .draft { display: none; }
+  .actions .save { padding-inline: 9px; }
 }
 </style>

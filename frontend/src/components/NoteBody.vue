@@ -3,9 +3,10 @@ import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import type { ShortNoteResponse } from '@/services/api'
 import { noteLength, notePreviewLines } from '@/services/shortNotes'
+import NoteText from './NoteText.vue'
 
 const props = defineProps<{ note: ShortNoteResponse }>()
-const body = ref<HTMLParagraphElement>()
+const body = ref<HTMLDivElement>()
 const preview = ref(0)
 const expanded = ref(false)
 let observer: ResizeObserver | undefined
@@ -39,16 +40,16 @@ async function toggle() {
 </script>
 
 <template>
-  <p ref="body" class="note-body" :id="'note-body-' + note.id"
-    :class="{ clipped: preview && !expanded }" :style="{ '--preview': preview }">{{ note.content }}</p>
+  <div ref="body" class="note-body" :id="'note-body-' + note.id"
+    :class="{ clipped: preview && !expanded }" :style="{ '--preview': preview }">
+    <NoteText :content="note.content" />
+  </div>
   <button v-if="preview" type="button" class="fold" :aria-expanded="expanded"
     :aria-controls="'note-body-' + note.id" @click="toggle">{{ expanded ? '收起' : '展开全文' }}</button>
 </template>
 
 <style scoped>
 .note-body {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   font-size: 18px;
   line-height: 1.9;
   letter-spacing: .01em;

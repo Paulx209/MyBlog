@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 
 import type { ShortNoteResponse } from '@/services/api'
 import { noteLength, notePositions } from '@/services/shortNotes'
+import NoteText from './NoteText.vue'
 
 const props = defineProps<{
   entries: ShortNoteResponse[]
@@ -16,7 +17,7 @@ const emit = defineEmits<{ select: [index: number] }>()
 const current = computed(() => props.entries[props.index])
 const positions = computed(() => notePositions(props.index, props.entries.length))
 const canNext = computed(() => props.index + 1 < props.entries.length || props.hasMore)
-const brief = computed(() => noteLength(current.value.content) <= 36 && !current.value.content.includes('\n'))
+const brief = computed(() => noteLength(current.value.content) <= 36 && !/^>|\n/.test(current.value.content))
 
 function move(step: number) {
   if (props.loading || (step < 0 ? props.index === 0 : !canNext.value)) return
@@ -71,7 +72,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <div class="reading-space" @touchstart.passive="touchStart" @touchend.passive="touchEnd">
       <article :class="{ brief }" aria-live="polite" aria-atomic="true">
         <span class="visually-hidden">第 {{ index + 1 }} 则</span>
-        <p :key="current.id">{{ current.content }}</p>
+        <NoteText :key="current.id" :content="current.content" />
       </article>
     </div>
     <button v-if="canNext" class="edge next" type="button" :disabled="loading"
@@ -130,8 +131,6 @@ article {
   width: min(100%, 610px);
   min-width: 0;
   color: var(--fg);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
   font-size: 18px;
   line-height: 1.95;
   text-align: left;
