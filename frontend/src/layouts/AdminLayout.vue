@@ -11,6 +11,7 @@ import {
   LogOut,
   MessageCircle,
   MessagesSquare,
+  Users,
 } from '@lucide/vue'
 import { computed } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
@@ -24,7 +25,10 @@ const router = useRouter()
 const navGroups = [
   {
     title: '',
-    items: [{ label: '仪表盘', to: '/admin', icon: Gauge }],
+    items: [
+      { label: '仪表盘', to: '/admin', icon: Gauge },
+      { label: '访客分析', to: '/admin/visitors', icon: Users },
+    ],
   },
   {
     title: '内容管理',
@@ -94,7 +98,7 @@ async function logout() {
     </aside>
 
     <div class="admin-main">
-      <header class="admin-topbar">
+      <header v-if="$route.name !== 'admin-visitors'" class="admin-topbar">
         <div class="topbar-left">
           <div>
             <h1>欢迎回来，{{ displayName }} <span>👋</span></h1>

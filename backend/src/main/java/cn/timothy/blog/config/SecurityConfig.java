@@ -37,6 +37,7 @@ public class SecurityConfig {
     private static final String CSRF_COOKIE_NAME = "XSRF-TOKEN";
 
     private static final String[] CSRF_EXEMPT_PATTERNS = {
+        "/api/analytics/page",
         "/api/auth/login",
         "/api/posts/*/comments",
         "/api/presence",
@@ -67,6 +68,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers(HttpMethod.GET, "/rss.xml", "/sitemap.xml", "/robots.txt").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/analytics/page").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/posts", "/api/posts/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/notes").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/series", "/api/series/**").permitAll()

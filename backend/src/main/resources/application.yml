@@ -64,6 +64,7 @@ blog:
     max-activities: ${BLOG_PRESENCE_MAX_ACTIVITIES:8}
     report-token: ${BLOG_PRESENCE_REPORT_TOKEN:}
   analytics:
+    geo-dir: ${BLOG_ANALYTICS_GEO_DIR:}
     read-dedupe-window-minutes: ${BLOG_ANALYTICS_READ_DEDUPE_WINDOW_MINUTES:30}
     event-retention-days: ${BLOG_ANALYTICS_EVENT_RETENTION_DAYS:90}
     cleanup-cron: ${BLOG_ANALYTICS_CLEANUP_CRON:0 15 3 * * *}

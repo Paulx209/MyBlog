@@ -5,6 +5,7 @@ import App from './App.vue'
 import router from './router'
 import { AUTH_SESSION_EXPIRED_EVENT } from './services/api'
 import { clientLogger } from './services/logger'
+import { trackVisits } from './services/visitTracking'
 import { useAuthStore } from './stores/auth'
 import './styles/main.css'
 
@@ -38,6 +39,8 @@ window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, () => {
     })
   }
 })
+
+app.onUnmount(trackVisits(router))
 
 app
   .use(pinia)

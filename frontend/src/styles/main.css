@@ -3100,6 +3100,7 @@ body:has(.public-shell[data-theme="dark"]) {
   color: var(--muted);
   font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .chart-axis-label,
@@ -4743,7 +4744,8 @@ body:has(.public-shell[data-theme="dark"]) {
   }
 
   .sidebar-account .icon-button {
-    display: none;
+    display: inline-flex;
+    justify-self: center;
   }
 
   .dashboard-grid {
