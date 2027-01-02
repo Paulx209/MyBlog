@@ -3,6 +3,24 @@ const POINTER_RANGE_SQUARED = 16800
 const MAX_SWELL = 9
 const MAX_PIXELS = 2_600_000
 
+// A small displacement map for the note's magnifier. Red and green encode
+// horizontal and vertical shifts. Both fade to neutral at the perimeter.
+export function createLensMap() {
+  const map = document.createElement('canvas')
+  map.width = map.height = 64
+  const context = map.getContext('2d')
+  if (!context) return
+  const pixels = context.createImageData(64, 64)
+  for (let i = 0; i < 64 * 64; i++) {
+    const x = (i % 64 - 31.5) / 32
+    const y = (Math.floor(i / 64) - 31.5) / 32
+    const strength = 400 * Math.max(0, 1 - x * x - y * y) ** 2
+    pixels.data.set([128 - x * strength, 128 - y * strength, 0, 255], i * 4)
+  }
+  context.putImageData(pixels, 0, 0)
+  return map.toDataURL()
+}
+
 export function createDotRenderer(canvas: HTMLCanvasElement, w: number, h: number) {
   const ctx = canvas.getContext('2d')
   if (!ctx || !w || !h) return
@@ -76,7 +94,7 @@ export function createDotRenderer(canvas: HTMLCanvasElement, w: number, h: numbe
   // Between full frames, redraw only the area affected by the old and new pointer.
   let waveTime = -Infinity
   let oldX = 0, oldY = 0, oldWeight = 0
-  return (now: number, color: string, pointer: { x: number, y: number, weight: number }) => {
+  return (now: number, color: string, pointer: { x: number, y: number, weight: number }, backgroundOnly = false) => {
     const full = now === 0 || now - waveTime >= WAVE_INTERVAL_MS || previous !== color
     let left = 0, right = width, top = 0, bottom = height
     if (full) {
@@ -108,11 +126,12 @@ export function createDotRenderer(canvas: HTMLCanvasElement, w: number, h: numbe
       const phase = x / w * 6 + time
       const swell = Math.sin(phase) * Math.min(MAX_SWELL, h * .012)
       const ridge = .4 + .22 * Math.sin(phase * .84) + .07 * Math.cos(phase * 2.1)
-      const edge = Math.pow(Math.abs(x / w - .5) * 2, 1.65)
+      // Keep the original waves at the edges, clear the reading column for the finer type.
+      const edge = Math.pow(Math.abs(x / w - .5) * 2, backgroundOnly ? 4 : 1.65)
       const dx = x - pointer.x
       for (let row = minRow; row < maxRow; row++) {
         const y = (row + .5) * step
-        const weight = weights[col * rows + row]
+        const weight = backgroundOnly ? 0 : weights[col * rows + row]
         const v = y / h
         const band = Math.max(0, 1 - Math.abs(v - ridge) * 2.6)
         const paper = edge * (.09 + .28 * band * band) + .04 * band

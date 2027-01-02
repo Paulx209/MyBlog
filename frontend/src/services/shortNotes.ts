@@ -1,9 +1,23 @@
 import type { ShortNoteResponse } from './api'
 
 export const NOTE_LIMIT = 500
+export const NOTE_WINDOW_SIZE = 9
 
 export function noteLength(content: string) {
   return Array.from(content.trim()).length
+}
+
+export function isBriefNote(content: string) {
+  return noteLength(content) <= 36 && !/^>|\n/.test(content)
+}
+
+export function noteArrowStep(event: KeyboardEvent) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return 0
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return 0
+  if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return 0
+  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return 0
+  if (window.getSelection()?.type === 'Range') return 0
+  return event.key === 'ArrowLeft' ? -1 : 1
 }
 
 export function notePreviewLines(length: number, lines: number, mobile: boolean) {
@@ -39,7 +53,7 @@ export function noteYears(notes: ShortNoteResponse[]) {
 
 // Keep the current note near the middle of a short row of progress dots.
 export function notePositions(index: number, total: number) {
-  const size = Math.min(9, total)
-  const start = Math.max(0, Math.min(index - 4, total - size))
+  const size = Math.min(NOTE_WINDOW_SIZE, total)
+  const start = Math.max(0, Math.min(index - Math.floor(size / 2), total - size))
   return Array.from({ length: size }, (_, offset) => start + offset)
 }

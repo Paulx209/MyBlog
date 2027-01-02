@@ -1,6 +1,14 @@
 import { expect, it } from 'vitest'
 import { renderNoteMarkdown } from './noteMarkdown'
 
+it('groups short Chinese phrases only in cover text and keeps HTML escaped', () => {
+  const note = '用得好，**开销**更小。\n[小记](/notes) `中文` <b>'
+  const cover = renderNoteMarkdown(note, true)
+  expect(cover).toContain('<span>用得好</span>，<strong><span>开销</span></strong>')
+  expect(cover).toContain('<code>中文</code> &lt;b&gt;')
+  expect(cover.replace(/<\/?span>/g, '')).toBe(renderNoteMarkdown(note))
+})
+
 it('renders inline emphasis with Chinese punctuation and keeps code literal', () => {
   expect(renderNoteMarkdown('今天**“读书”**也要 *慢一点*，`**原文** <b>`'))
     .toBe('<p>今天<strong>“读书”</strong>也要 <em>慢一点</em>，<code>**原文** &lt;b&gt;</code></p>')

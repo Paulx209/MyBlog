@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ArrowDown } from '@lucide/vue'
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
 import DotSignature from '@/components/DotSignature.vue'
+import type BootNotes from './BootNotes.vue'
 import { activityName } from '@/services/authorCard'
+import { NOTE_WINDOW_SIZE } from '@/services/shortNotes'
 import type { PublicThemeMode } from '@/composables/usePublicTheme'
-import type { PresenceStatusResponse } from '@/services/api'
+import { api, type PresenceStatusResponse, type ShortNoteResponse } from '@/services/api'
 
 const props = defineProps<{
   siteName: string
@@ -51,6 +53,30 @@ const statusText = computed(() => {
 })
 
 const cover = ref<HTMLElement>()
+const desktop = matchMedia('(min-width: 1024px) and (min-height: 540px)')
+const wide = ref(desktop.matches)
+const reader = shallowRef<{ component: typeof BootNotes, entries: ShortNoteResponse[] }>()
+const loadingNotes = ref(wide.value)
+let fallback: number
+let requested = false
+async function syncNotes() {
+  wide.value = desktop.matches
+  if (!wide.value || requested) return
+  requested = true
+  // Avoid flashing the old wordmark on a quick response, but keep it on slow connections.
+  loadingNotes.value = true
+  fallback = window.setTimeout(() => { loadingNotes.value = false }, 600)
+  try {
+    const [{ default: component }, page] = await Promise.all([import('./BootNotes.vue'), api.publicNotes()])
+    if (page.items.length) reader.value = { component, entries: page.items.slice(0, NOTE_WINDOW_SIZE) }
+  } catch {
+    // The signature also serves as the cover when notes are unavailable.
+  } finally {
+    clearTimeout(fallback)
+    loadingNotes.value = false
+  }
+}
+
 let observer: IntersectionObserver
 let timer: number
 let visible = false
@@ -64,6 +90,8 @@ function sync() {
   }, 30000)
 }
 onMounted(() => {
+  void syncNotes()
+  desktop.addEventListener('change', syncNotes)
   observer = new IntersectionObserver(([entry]) => {
     visible = entry.intersectionRatio >= .01
     sync()
@@ -72,6 +100,8 @@ onMounted(() => {
   document.addEventListener('visibilitychange', sync)
 })
 onBeforeUnmount(() => {
+  desktop.removeEventListener('change', syncNotes)
+  clearTimeout(fallback)
   clearInterval(timer)
   observer.disconnect()
   document.removeEventListener('visibilitychange', sync)
@@ -82,12 +112,14 @@ onBeforeUnmount(() => {
   <section
     class="public-shell public-boot-cover"
     ref="cover"
-    aria-labelledby="public-boot-title"
+    :class="{ 'boot-wide': wide, 'boot-reading': wide && reader }"
+    :aria-label="wide ? 'etge 首页' : siteName"
   >
     <img v-if="texture" :key="texture" class="boot-texture" decoding="async" fetchpriority="low" :src="texture" alt="" @error="($event.target as HTMLImageElement).hidden = true" />
-    <DotSignature :theme="theme" :accent="accent" />
+    <DotSignature :theme="theme" :accent="accent" :background-only="wide && (loadingNotes || !!reader)" />
+    <component v-if="wide && reader" :is="reader.component" :entries="reader.entries" />
     <div class="public-boot-stage">
-      <h1 id="public-boot-title">{{ siteName }}</h1>
+      <h1 v-if="!wide">{{ siteName }}</h1>
       <div
         class="public-boot-status"
         :class="{
