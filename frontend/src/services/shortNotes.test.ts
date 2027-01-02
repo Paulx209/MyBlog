@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { api } from './api'
-import { noteLength, notePositions, notePreviewLines, notesByDay, noteYears } from './shortNotes'
+import { isBriefNote, noteLength, notePositions, notePreviewLines, notesByDay, noteYears } from './shortNotes'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -9,6 +9,13 @@ it('counts the trimmed text in Unicode code points, preserving internal line bre
   expect(noteLength('  \n　')).toBe(0)
   expect(noteLength(' 灵感\n🌱 ')).toBe(4)
   expect(noteLength('🌱'.repeat(500))).toBe(500)
+})
+
+it('enlarges short single lines on the cover and in focus mode, preserving quotes and explicit breaks', () => {
+  expect(isBriefNote('🌱'.repeat(36))).toBe(true)
+  expect(isBriefNote('字'.repeat(37))).toBe(false)
+  expect(isBriefNote('> 引用')).toBe(false)
+  expect(isBriefNote('第一行\n第二行')).toBe(false)
 })
 
 it('folds by rendered height without hiding short notes or offering to expand text that fits', () => {

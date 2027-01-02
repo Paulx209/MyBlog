@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { renderNoteMarkdown } from '@/services/noteMarkdown'
 
-const props = defineProps<{ content: string }>()
-const html = computed(() => renderNoteMarkdown(props.content))
+const props = defineProps<{ content: string, keepWords?: boolean }>()
+const html = computed(() => renderNoteMarkdown(props.content, props.keepWords))
 </script>
 
 <template>

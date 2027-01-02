@@ -6921,6 +6921,11 @@ body:has(.markdown-lightbox) {
   .card-body { padding: 12px 0 24px; }
   .card-body p { margin-top: 8px; font-size: 14px; }
   .card-contact { margin-top: 14px; gap: 9px 15px; font-size: 12px; }
+  @container (max-width: 290px) {
+    .card-contact { column-gap: 8px; }
+    .card-contact > * { gap: 4px; }
+    .card-contact svg { width: 1em; height: 1em; }
+  }
   .card-activity { margin: 22px 0 18px; padding: 13px 11px; gap: 3px 10px; font-size: 13px; }
   .card-signal { justify-self: start; padding: 5px 8px; }
   .card-now { gap: 8px; grid-row: 2; grid-column: 1 / -1; margin: 7px 3px 0; font-size: 14px; }
@@ -7267,6 +7272,16 @@ body:has(.markdown-lightbox) {
   padding: 12px;
 }
 .public-boot-enter:hover { color: var(--public-accent-strong); }
+.boot-wide .public-boot-stage {
+  top: auto;
+  bottom: clamp(64px, 13svh, 155px);
+  gap: 12px;
+}
+.boot-reading .boot-texture { opacity: .032; }
+.boot-reading .dot-signature {
+  opacity: .7;
+  mask-image: linear-gradient(to right, black, transparent 24%, transparent 76%, black);
+}
 @media (max-width: 600px) {
   .public-boot-stage { top: 54%; }
   .public-boot-status { padding: 9px 12px; gap: 7px; font-size: 11px; }

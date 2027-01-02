@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from '@lucide/vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 
 import type { ShortNoteResponse } from '@/services/api'
-import { noteLength, notePositions } from '@/services/shortNotes'
+import { isBriefNote, noteArrowStep, notePositions } from '@/services/shortNotes'
 import NoteText from './NoteText.vue'
 
 const props = defineProps<{
@@ -17,7 +17,7 @@ const emit = defineEmits<{ select: [index: number] }>()
 const current = computed(() => props.entries[props.index])
 const positions = computed(() => notePositions(props.index, props.entries.length))
 const canNext = computed(() => props.index + 1 < props.entries.length || props.hasMore)
-const brief = computed(() => noteLength(current.value.content) <= 36 && !/^>|\n/.test(current.value.content))
+const brief = computed(() => isBriefNote(current.value.content))
 
 function move(step: number) {
   if (props.loading || (step < 0 ? props.index === 0 : !canNext.value)) return
@@ -25,12 +25,8 @@ function move(step: number) {
 }
 
 function onKey(event: KeyboardEvent) {
-  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.isComposing) return
-  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-  if (document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return
-  if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return
-  if (window.getSelection()?.type === 'Range') return
-  move(event.key === 'ArrowLeft' ? -1 : 1)
+  const step = noteArrowStep(event)
+  if (step) move(step)
 }
 
 let start: Touch | undefined

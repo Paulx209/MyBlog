@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import '@fontsource/caveat/latin-600.css'
-import { ArrowUpRight, BookOpen, Hand, Mail, MapPin, Rss, Send, UsersRound } from '@lucide/vue'
+import { ArrowUpRight, BookOpen, Hand, Mail, MapPin, Send } from '@lucide/vue'
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import KeepsakeAlbum from '@/components/KeepsakeAlbum.vue'
 import { journalDate } from '@/services/journal'
@@ -195,17 +195,15 @@ onUnmounted(() => {
               <div class="card-contact">
                 <span v-if="profile?.location"><MapPin :size="16" aria-hidden="true" />{{ profile.location }}</span>
                 <a v-if="profile?.email" :href="'mailto:' + profile.email"><Mail :size="16" aria-hidden="true" />{{ profile.email }}</a>
+                <a v-if="profile?.githubUrl" :href="profile.githubUrl" :title="profile.githubUrl" target="_blank" rel="noreferrer"><GitHubMark :size="16" />GitHub</a>
               </div>
               <CardActivity :status="presence" :error="presenceError" @open="deskOpen = true" />
-              <nav class="card-social" aria-label="作者的公开链接">
-                <a v-if="profile?.githubUrl" :href="profile.githubUrl" target="_blank" rel="noreferrer"><GitHubMark :size="17" />GitHub</a>
-                <a v-if="profile?.twitterUrl" :href="profile.twitterUrl" target="_blank" rel="noreferrer"><Send :size="16" />Twitter</a>
-                <a v-if="profile?.rssUrl" :href="profile.rssUrl" target="_blank" rel="noreferrer"><Rss :size="16" />RSS</a>
+              <nav v-if="profile?.twitterUrl" class="card-social" aria-label="作者的公开链接">
+                <a :href="profile.twitterUrl" target="_blank" rel="noreferrer"><Send :size="16" />Twitter</a>
               </nav>
               <CardDesk v-if="deskOpen" @close="closeDesk" />
             </div>
             <footer>
-              <span><UsersRound :size="16" aria-hidden="true" />{{ presence ? presence.viewerCount + ' 人正在看' : '—' }}</span>
               <button type="button" class="card-wave-button" :disabled="!['idle', 'failed'].includes(waveState)"
                 :class="{ sent: waveState === 'sent' }" @click="wave">
                 <Hand :size="16" aria-hidden="true" />

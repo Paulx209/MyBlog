@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { createDotRenderer, WAVE_INTERVAL_MS } from '@/services/dotSignature'
 
-const props = defineProps<{ theme: string, accent: string }>()
+const props = defineProps<{ theme: string, accent: string, backgroundOnly?: boolean }>()
 const surface = ref<HTMLCanvasElement>()
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 let frame = 0
@@ -29,7 +29,7 @@ function tick(now: number) {
     const target = pointer.active ? 1 : 0
     pointer.weight += (target - pointer.weight) * (1 - Math.exp(-elapsed / 55))
     if (Math.abs(target - pointer.weight) < .005) pointer.weight = target
-    draw?.(now, color, pointer)
+    draw?.(now, color, pointer, props.backgroundOnly)
     last = now
     moved = false
   }
@@ -47,11 +47,11 @@ function sync() {
     pointer.active = false
   }
   last = performance.now()
-  draw(still ? 0 : last, color, pointer)
+  draw(still ? 0 : last, color, pointer, props.backgroundOnly)
   if (!still) frame = requestAnimationFrame(tick)
 }
 
-watch(() => [props.theme, props.accent], sync, { flush: 'post' })
+watch(() => [props.theme, props.accent, props.backgroundOnly], sync, { flush: 'post' })
 onMounted(() => {
   const canvas = surface.value!
   resize = new ResizeObserver(() => {
@@ -83,6 +83,6 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <canvas ref="surface" class="dot-signature" role="img" aria-label="etge"
+  <canvas ref="surface" class="dot-signature" role="img" aria-label="etge" :aria-hidden="backgroundOnly"
     @pointermove="move" @pointerleave="pointer.active = false">etge</canvas>
 </template>

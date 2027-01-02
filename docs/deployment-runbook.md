@@ -120,7 +120,11 @@ V12/V14 会删除旧标签表，并非仅追加字段和索引。发布前必须
 
 ## About 名片的最近活动
 
-名片展开时每 5 秒读取同源的 `/desk-status.json`。本地 Vite 代理使用独立状态页预览服务的 `127.0.0.1:5268/status.json`。生产发布时在新的静态站点根目录执行以下命令，复用 8091 已公开的单个 JSON 文件。不要公开整个状态目录。
+名片展开时每 5 秒读取同源的 `/desk-status.json`。本地 Vite 代理默认使用独立状态页预览服务的 `127.0.0.1:5268/status.json`。
+
+未启动 5268 服务时，可在 `frontend/.env.development.local` 中设置 `BLOG_PREVIEW_ACTIVITY_ORIGIN=https://sonicge.top`。Vite 开发服务器会只读获取该站的 `/desk-status.json` 和 `/api/presence`。此时预览中的名片访客心跳也只读取公开状态，不上报访客标识。移除该配置即可恢复本地数据源。
+
+生产发布时在新的静态站点根目录执行以下命令，复用 8091 已公开的单个 JSON 文件。不要公开整个状态目录。
 
 ```sh
 ln -s /var/lib/etge-now-feed/state/status.json desk-status.json

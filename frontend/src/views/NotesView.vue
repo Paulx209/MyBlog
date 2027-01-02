@@ -38,6 +38,11 @@ async function load() {
     // The author can publish while the first page is still loading.
     const visibleIds = new Set(entries.value.map(note => note.id))
     entries.value.push(...page.items.filter(note => !visibleIds.has(note.id)))
+    if (!visibleIds.size && !timeline.value && typeof route.query.note === 'string') {
+      const index = entries.value.findIndex(note => String(note.id) === route.query.note)
+      if (index >= 0) selected.value = index
+      void router.replace('/notes')
+    }
     hasMore.value = page.hasMore
   } catch {
     failed.value = true
